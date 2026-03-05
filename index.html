@@ -1,0 +1,1206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Oriel Weekly Interactive Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f7f8f3;
+      --surface: #ffffff;
+      --surface-2: #f0f3ea;
+      --text: #11131a;
+      --muted: #5a6070;
+      --primary: #0f766e;
+      --accent: #f97316;
+      --line: #d6dce6;
+      --danger: #b42318;
+      --ok: #0e8a52;
+      --warning: #b54708;
+      --shadow: 0 8px 20px rgba(17, 19, 26, 0.08);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 10% 20%, rgba(15, 118, 110, 0.12), transparent 35%),
+        radial-gradient(circle at 90% 10%, rgba(249, 115, 22, 0.14), transparent 30%),
+        var(--bg);
+    }
+
+    .shell {
+      width: min(1400px, calc(100% - 24px));
+      margin: 16px auto 28px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, #fff 0%, #fcfcfa 100%);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px;
+    }
+
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2vw, 1.8rem);
+      letter-spacing: 0.2px;
+    }
+
+    .meta {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: #bcc5d3;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--primary), #14a89a);
+      color: #fff;
+      border: none;
+    }
+
+    button.warn {
+      background: linear-gradient(135deg, #f97316, #fb923c);
+      color: #fff;
+      border: none;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 4px;
+      align-content: start;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .field select[multiple] {
+      min-height: 92px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    .kpi {
+      background: linear-gradient(145deg, #fff, #f5f7f1);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .kpi h3 {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .kpi .value {
+      margin-top: 6px;
+      font-size: clamp(1.2rem, 2vw, 1.8rem);
+      font-weight: 700;
+    }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .chart-wrap {
+      background: var(--surface-2);
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      padding: 10px;
+      height: 280px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 4px;
+    }
+
+    .chart-wrap h3 {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #eef3ec;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      padding: 8px 10px;
+      vertical-align: top;
+    }
+
+    td[contenteditable="true"] {
+      background: #fff;
+      outline: none;
+      border-radius: 6px;
+    }
+
+    td[contenteditable="true"]:focus {
+      box-shadow: inset 0 0 0 2px rgba(15, 118, 110, 0.35);
+    }
+
+    .table-wrap {
+      max-height: 560px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .good { color: var(--ok); background: rgba(14, 138, 82, 0.12); }
+    .warnx { color: var(--warning); background: rgba(181, 71, 8, 0.14); }
+    .risk { color: var(--danger); background: rgba(180, 35, 24, 0.12); }
+
+    .small {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .add-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr)) auto;
+      gap: 8px;
+      align-items: end;
+      margin-top: 10px;
+    }
+
+    .delete-btn {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid rgba(180, 35, 24, 0.3);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    .issues-controls {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .issues-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .issues-table-wrap {
+      max-height: 420px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .add-issue-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(120px, 1fr));
+      gap: 8px;
+      align-items: end;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 1100px) {
+      .controls { grid-template-columns: repeat(3, minmax(140px, 1fr)); }
+      .charts { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+      .add-row { grid-template-columns: 1fr 1fr; }
+      .issues-controls { grid-template-columns: repeat(3, minmax(140px, 1fr)); }
+      .issues-kpis { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+      .add-issue-row { grid-template-columns: repeat(3, minmax(140px, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .controls { grid-template-columns: 1fr 1fr; }
+      .kpis { grid-template-columns: 1fr; }
+      .head { align-items: flex-start; }
+      .add-row { grid-template-columns: 1fr; }
+      .issues-controls { grid-template-columns: 1fr; }
+      .issues-kpis { grid-template-columns: 1fr; }
+      .add-issue-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="panel">
+      <div class="head">
+        <div>
+          <h1>Oriel Weekly Works Dashboard</h1>
+          <p class="meta">Generated: 2026-03-05 12:58 | Works Source: /Users/scottrogers/Desktop/ WORKS TRACKER ORIEL 05.03.26.updated.xlsx | Dalux Source: /Users/scottrogers/Downloads/Oriel_2026-03-05,_12.44/Reports.xlsx</p>
+        </div>
+        <div class="actions">
+          <button id="saveBtn" class="primary">Save Edits</button>
+          <button id="resetBtn" class="warn">Reset to Source</button>
+          <button id="csvBtn">Download CSV</button>
+          <button id="jsonBtn">Download JSON</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="field">
+          <label for="levelFilter">Level Filter</label>
+          <select id="levelFilter" multiple></select>
+          <span class="small">Ctrl/Cmd-click for multi-select</span>
+        </div>
+        <div class="field">
+          <label for="floorFilter">Floor/Zone Filter</label>
+          <select id="floorFilter" multiple></select>
+          <span class="small">Ctrl/Cmd-click for multi-select</span>
+        </div>
+        <div class="field">
+          <label for="taskFilter">Task Filter</label>
+          <select id="taskFilter" multiple></select>
+          <span class="small">Ctrl/Cmd-click for multi-select</span>
+        </div>
+        <div class="field">
+          <label for="taskSearch">Task Search</label>
+          <input id="taskSearch" placeholder="Search task text..." />
+        </div>
+        <div class="field">
+          <label for="minProgress">Min Progress %</label>
+          <input id="minProgress" type="number" min="0" max="100" value="0" />
+        </div>
+        <div class="field">
+          <label for="maxProgress">Max Progress %</label>
+          <input id="maxProgress" type="number" min="0" max="100" value="100" />
+        </div>
+        <div class="field">
+          <label for="blockerOnly">Blockers</label>
+          <select id="blockerOnly">
+            <option value="all">All Rows</option>
+            <option value="with">Blockers Only</option>
+            <option value="without">No Blockers</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="kpis">
+        <div class="kpi"><h3>Total Records</h3><div id="kpiTotal" class="value">0</div></div>
+        <div class="kpi"><h3>Average Progress</h3><div id="kpiAvg" class="value">0%</div></div>
+        <div class="kpi"><h3>Blocked Tasks</h3><div id="kpiBlocked" class="value">0</div></div>
+        <div class="kpi"><h3>At Risk (&lt;50%)</h3><div id="kpiRisk" class="value">0</div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="charts">
+        <div class="chart-wrap">
+          <h3>Average Progress by Level</h3>
+          <canvas id="levelChart"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <h3>Blockers by Level</h3>
+          <canvas id="blockerChart"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <h3>Average Progress by Task (Top 12)</h3>
+          <canvas id="taskChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="head">
+        <div>
+          <h1>Dalux Issues</h1>
+          <p class="meta">Editable issue tracker imported from Reports.xlsx</p>
+        </div>
+        <div class="actions">
+          <button id="issueCsvBtn">Download Dalux CSV</button>
+          <button id="issueJsonBtn">Download Dalux JSON</button>
+        </div>
+      </div>
+
+      <div class="issues-controls">
+        <div class="field">
+          <label for="issueTypeFilter">Issue Type</label>
+          <select id="issueTypeFilter" multiple></select>
+          <span class="small">Ctrl/Cmd-click for multi-select</span>
+        </div>
+        <div class="field">
+          <label for="issueLevelFilter">Issue Level</label>
+          <select id="issueLevelFilter" multiple></select>
+          <span class="small">Ctrl/Cmd-click for multi-select</span>
+        </div>
+        <div class="field">
+          <label for="issueResponsibleFilter">Responsible</label>
+          <select id="issueResponsibleFilter" multiple></select>
+          <span class="small">Ctrl/Cmd-click for multi-select</span>
+        </div>
+        <div class="field">
+          <label for="issueSearch">Issue Search</label>
+          <input id="issueSearch" placeholder="Search no/subject/message..." />
+        </div>
+        <div class="field">
+          <label for="issueDeadlineMode">Deadline Mode</label>
+          <select id="issueDeadlineMode">
+            <option value="all">All Issues</option>
+            <option value="overdue">Overdue Only</option>
+            <option value="due_7">Due In 7 Days</option>
+            <option value="no_deadline">No Deadline</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="issues-kpis">
+        <div class="kpi"><h3>Total Issues</h3><div id="issueKpiTotal" class="value">0</div></div>
+        <div class="kpi"><h3>Overdue</h3><div id="issueKpiOverdue" class="value">0</div></div>
+        <div class="kpi"><h3>Due In 7 Days</h3><div id="issueKpiDueSoon" class="value">0</div></div>
+        <div class="kpi"><h3>Issue Types</h3><div id="issueKpiTypes" class="value">0</div></div>
+      </div>
+
+      <div class="small">Editable Dalux table: click Type, Subject, Message, Deadline, or Responsible to update.</div>
+      <div class="issues-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Type</th>
+              <th>Level</th>
+              <th>IF Zone</th>
+              <th>Subject</th>
+              <th>Message</th>
+              <th>Deadline</th>
+              <th>Status</th>
+              <th>Responsible</th>
+              <th>Room</th>
+              <th>Date Modified</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="issueBody"></tbody>
+        </table>
+      </div>
+
+      <div class="add-issue-row">
+        <div class="field"><label for="newIssueNo">Issue No.</label><input id="newIssueNo" placeholder="QA.IW.9999"/></div>
+        <div class="field"><label for="newIssueType">Type</label><input id="newIssueType" placeholder="Incomplete Work"/></div>
+        <div class="field"><label for="newIssueLevel">Level</label><input id="newIssueLevel" placeholder="L-04"/></div>
+        <div class="field"><label for="newIssueSubject">Subject</label><input id="newIssueSubject" placeholder="Issue subject"/></div>
+        <div class="field"><label for="newIssueDeadline">Deadline</label><input id="newIssueDeadline" type="date"/></div>
+        <div class="field"><label for="newIssueResponsible">Responsible</label><input id="newIssueResponsible" placeholder="Owner"/></div>
+        <div class="field" style="grid-column: 1 / -2;"><label for="newIssueMessage">Message</label><input id="newIssueMessage" placeholder="Issue details"/></div>
+        <button id="addIssueBtn" class="primary">Add Issue</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="small">Editable table: click cells in Task, Progress %, or Blocker to update. Changes are saved to this browser.</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>Floor/Zone</th>
+              <th>Task</th>
+              <th>Progress %</th>
+              <th>Status</th>
+              <th>Blocker</th>
+              <th>Source Row</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+
+      <div class="add-row">
+        <div class="field"><label for="newLevel">Level</label><input id="newLevel" placeholder="L-03" list="levelOptions"/></div>
+        <div class="field"><label for="newFloor">Floor/Zone</label><input id="newFloor" placeholder="A1" list="floorOptions"/></div>
+        <div class="field"><label for="newTask">Task</label><input id="newTask" placeholder="New task"/></div>
+        <div class="field"><label for="newProgress">Progress %</label><input id="newProgress" type="number" min="0" max="100" value="0"/></div>
+        <div class="field"><label for="newBlocker">Blocker</label><input id="newBlocker" placeholder="Optional blocker"/></div>
+        <button id="addRowBtn" class="primary">Add Row</button>
+      </div>
+      <datalist id="levelOptions"></datalist>
+      <datalist id="floorOptions"></datalist>
+    </section>
+  </div>
+
+  <script>
+    const TASK_STORAGE_KEY = "oriel-weekly-dashboard-v1";
+    const ISSUE_STORAGE_KEY = "oriel-dalux-issues-v1";
+    const SOURCE_DATA = [{"id": 1, "level": "L-LG", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 2, "level": "L-LG", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 3, "level": "L-LG", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 4, "level": "L-LG", "floor": "A7/A8", "task": "1st fix", "progress": 85.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 5, "level": "L-LG", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 6, "level": "L-LG", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 7, "level": "L-LG", "floor": "A2", "task": "1st fix", "progress": 95.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 8, "level": "L-LG", "floor": "Atrium", "task": "1st fix", "progress": 0.0, "blocker": "Msl Blocking Route 4 weeks 21.01.26 | Zone C/D", "source_row": 2}, {"id": 9, "level": "L-LG", "floor": "A1", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 10, "level": "L-LG", "floor": "A3", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 11, "level": "L-LG", "floor": "A5", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 12, "level": "L-LG", "floor": "A7/A8", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 13, "level": "L-LG", "floor": "A6", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 14, "level": "L-LG", "floor": "A4", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 15, "level": "L-LG", "floor": "A2", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 16, "level": "L-LG", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "2 looms left to complete floor", "source_row": 3}, {"id": 17, "level": "L-LG", "floor": "A1", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 18, "level": "L-LG", "floor": "A3", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 19, "level": "L-LG", "floor": "A5", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 20, "level": "L-LG", "floor": "A7/A8", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 21, "level": "L-LG", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 22, "level": "L-LG", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 23, "level": "L-LG", "floor": "A2", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 24, "level": "L-LG", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 4}, {"id": 25, "level": "L-LG", "floor": "A1", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 26, "level": "L-LG", "floor": "A3", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 27, "level": "L-LG", "floor": "A5", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 28, "level": "L-LG", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 29, "level": "L-LG", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 30, "level": "L-LG", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 31, "level": "L-LG", "floor": "A2", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 32, "level": "L-LG", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 5}, {"id": 33, "level": "L-LG", "floor": "A1", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 34, "level": "L-LG", "floor": "A3", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 35, "level": "L-LG", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 36, "level": "L-LG", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 37, "level": "L-LG", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 38, "level": "L-LG", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 39, "level": "L-LG", "floor": "A2", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 40, "level": "L-LG", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 6}, {"id": 41, "level": "L-LG", "floor": "A1", "task": "Comms rooms LG.PLT.005 Cab Install", "progress": 100.0, "blocker": "", "source_row": 7}, {"id": 42, "level": "L-LG", "floor": "A1", "task": "Panels Terminated", "progress": 10.0, "blocker": "", "source_row": 8}, {"id": 43, "level": "L-LG", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 9}, {"id": 44, "level": "L-LG", "floor": "A1", "task": "Panel Earths", "progress": 0.0, "blocker": "", "source_row": 10}, {"id": 45, "level": "L-LG", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 11}, {"id": 46, "level": "L-LG", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 12}, {"id": 47, "level": "L-LG", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 13}, {"id": 48, "level": "L-LG", "floor": "A1", "task": "Comms rooms LG.PLT.013 Cab Install", "progress": 100.0, "blocker": "", "source_row": 14}, {"id": 49, "level": "L-LG", "floor": "A1", "task": "Panels Terminated", "progress": 10.0, "blocker": "", "source_row": 15}, {"id": 50, "level": "L-LG", "floor": "A1", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 16}, {"id": 51, "level": "L-LG", "floor": "A1", "task": "Panel Earths", "progress": 0.0, "blocker": "", "source_row": 17}, {"id": 52, "level": "L-LG", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 18}, {"id": 53, "level": "L-LG", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 19}, {"id": 54, "level": "L-LG", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 20}, {"id": 55, "level": "L-LG", "floor": "A1", "task": "Comms rooms LG.PLT.028 Cab Install", "progress": 100.0, "blocker": "", "source_row": 21}, {"id": 56, "level": "L-LG", "floor": "A1", "task": "Panels Terminated", "progress": 80.0, "blocker": "", "source_row": 22}, {"id": 57, "level": "L-LG", "floor": "A1", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 23}, {"id": 58, "level": "L-LG", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 24}, {"id": 59, "level": "L-LG", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 25}, {"id": 60, "level": "L-LG", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 26}, {"id": 61, "level": "L-LG", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 27}, {"id": 62, "level": "L-UG", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 63, "level": "L-UG", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 64, "level": "L-UG", "floor": "A5", "task": "1st fix", "progress": 80.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 65, "level": "L-UG", "floor": "A7/A8", "task": "1st fix", "progress": 0.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 66, "level": "L-UG", "floor": "A6", "task": "1st fix", "progress": 60.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 67, "level": "L-UG", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 68, "level": "L-UG", "floor": "A2", "task": "1st fix", "progress": 100.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 69, "level": "L-UG", "floor": "Atrium", "task": "1st fix", "progress": 0.0, "blocker": "Exclusion zone /no containment Zone C", "source_row": 30}, {"id": 70, "level": "L-UG", "floor": "A1", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 71, "level": "L-UG", "floor": "A3", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 72, "level": "L-UG", "floor": "A5", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 73, "level": "L-UG", "floor": "A7/A8", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 74, "level": "L-UG", "floor": "A6", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 75, "level": "L-UG", "floor": "A4", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 76, "level": "L-UG", "floor": "A2", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 77, "level": "L-UG", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "No containmet due to duct issue.", "source_row": 31}, {"id": 78, "level": "L-UG", "floor": "A1", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 79, "level": "L-UG", "floor": "A3", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 80, "level": "L-UG", "floor": "A5", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 81, "level": "L-UG", "floor": "A7/A8", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 82, "level": "L-UG", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 83, "level": "L-UG", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 84, "level": "L-UG", "floor": "A2", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 85, "level": "L-UG", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "a7/a8 Containment not installed.", "source_row": 32}, {"id": 86, "level": "L-UG", "floor": "A1", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 87, "level": "L-UG", "floor": "A3", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 88, "level": "L-UG", "floor": "A5", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 89, "level": "L-UG", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 90, "level": "L-UG", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 91, "level": "L-UG", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 92, "level": "L-UG", "floor": "A2", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 93, "level": "L-UG", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "routes blocked by exclusion zone", "source_row": 33}, {"id": 94, "level": "L-UG", "floor": "A1", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 95, "level": "L-UG", "floor": "A3", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 96, "level": "L-UG", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 97, "level": "L-UG", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 98, "level": "L-UG", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 99, "level": "L-UG", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 100, "level": "L-UG", "floor": "A2", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 101, "level": "L-UG", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "NO CONTAINMENT IN ATRIUM waiting 3 weeks", "source_row": 34}, {"id": 102, "level": "L-UG", "floor": "A1", "task": "Comms rooms UG.PLT.006 Cab Install", "progress": 100.0, "blocker": "Atrium Exclusion Zonne", "source_row": 35}, {"id": 103, "level": "L-UG", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "11 looms left", "source_row": 36}, {"id": 104, "level": "L-UG", "floor": "A1", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 37}, {"id": 105, "level": "L-UG", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 38}, {"id": 106, "level": "L-UG", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 39}, {"id": 107, "level": "L-UG", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 40}, {"id": 108, "level": "L-UG", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 41}, {"id": 109, "level": "L-UG", "floor": "A1", "task": "Comms rooms UG.PLT.014 Cab Install", "progress": 100.0, "blocker": "", "source_row": 42}, {"id": 110, "level": "L-UG", "floor": "A1", "task": "Panels Terminated", "progress": 0.0, "blocker": "", "source_row": 43}, {"id": 111, "level": "L-UG", "floor": "A1", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 44}, {"id": 112, "level": "L-UG", "floor": "A1", "task": "Panel Earths", "progress": 0.0, "blocker": "", "source_row": 45}, {"id": 113, "level": "L-UG", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 46}, {"id": 114, "level": "L-UG", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 47}, {"id": 115, "level": "L-UG", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 48}, {"id": 116, "level": "L-UG", "floor": "A1", "task": "Comms rooms UG.PLT.026 Cab Install", "progress": 100.0, "blocker": "", "source_row": 49}, {"id": 117, "level": "L-UG", "floor": "A1", "task": "Panels Terminated", "progress": 0.0, "blocker": "", "source_row": 50}, {"id": 118, "level": "L-UG", "floor": "A1", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 51}, {"id": 119, "level": "L-UG", "floor": "A1", "task": "Panel Earths", "progress": 0.0, "blocker": "", "source_row": 52}, {"id": 120, "level": "L-UG", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 53}, {"id": 121, "level": "L-UG", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 54}, {"id": 122, "level": "L-UG", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 55}, {"id": 123, "level": "L-01", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 124, "level": "L-01", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 125, "level": "L-01", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 126, "level": "L-01", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 127, "level": "L-01", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 128, "level": "L-01", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 129, "level": "L-01", "floor": "A2", "task": "1st fix", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 130, "level": "L-01", "floor": "Atrium", "task": "1st fix", "progress": 80.0, "blocker": "Floor Boxes water Damage", "source_row": 58}, {"id": 131, "level": "L-01", "floor": "A1", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 132, "level": "L-01", "floor": "A3", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 133, "level": "L-01", "floor": "A5", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 134, "level": "L-01", "floor": "A7/A8", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 135, "level": "L-01", "floor": "A6", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 136, "level": "L-01", "floor": "A4", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 137, "level": "L-01", "floor": "A2", "task": "2nd fix", "progress": 95.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 138, "level": "L-01", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "l-01 Floorbox reworks to commence.", "source_row": 59}, {"id": 139, "level": "L-01", "floor": "A1", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 140, "level": "L-01", "floor": "A3", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 141, "level": "L-01", "floor": "A5", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 142, "level": "L-01", "floor": "A7/A8", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 143, "level": "L-01", "floor": "A6", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 144, "level": "L-01", "floor": "A4", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 145, "level": "L-01", "floor": "A2", "task": "Face plates", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 146, "level": "L-01", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 60}, {"id": 147, "level": "L-01", "floor": "A1", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 148, "level": "L-01", "floor": "A3", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 149, "level": "L-01", "floor": "A5", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 150, "level": "L-01", "floor": "A7/A8", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 151, "level": "L-01", "floor": "A6", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 152, "level": "L-01", "floor": "A4", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 153, "level": "L-01", "floor": "A2", "task": "Tested", "progress": 95.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 154, "level": "L-01", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "Pendant back boxes not installed.", "source_row": 61}, {"id": 155, "level": "L-01", "floor": "A1", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 156, "level": "L-01", "floor": "A3", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 157, "level": "L-01", "floor": "A5", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 158, "level": "L-01", "floor": "A7/A8", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 159, "level": "L-01", "floor": "A6", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 160, "level": "L-01", "floor": "A4", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 161, "level": "L-01", "floor": "A2", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 162, "level": "L-01", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "Reception Desks not installed", "source_row": 62}, {"id": 163, "level": "L-01", "floor": "A1", "task": "Comms rooms 01.PLT.006 Cab Install", "progress": 100.0, "blocker": "workspace desk Zone A1/A6 not installed", "source_row": 63}, {"id": 164, "level": "L-01", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 64}, {"id": 165, "level": "L-01", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 65}, {"id": 166, "level": "L-01", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 66}, {"id": 167, "level": "L-01", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 67}, {"id": 168, "level": "L-01", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 68}, {"id": 169, "level": "L-01", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 69}, {"id": 170, "level": "L-01", "floor": "A1", "task": "Comms rooms 01.PLT.015 Cab Install", "progress": 100.0, "blocker": "", "source_row": 70}, {"id": 171, "level": "L-01", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 71}, {"id": 172, "level": "L-01", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 72}, {"id": 173, "level": "L-01", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 73}, {"id": 174, "level": "L-01", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 74}, {"id": 175, "level": "L-01", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 75}, {"id": 176, "level": "L-01", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 76}, {"id": 177, "level": "L-01", "floor": "A1", "task": "Comms rooms 01.PLT.019 Cab Install", "progress": 100.0, "blocker": "", "source_row": 77}, {"id": 178, "level": "L-01", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 78}, {"id": 179, "level": "L-01", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 79}, {"id": 180, "level": "L-01", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 80}, {"id": 181, "level": "L-01", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 81}, {"id": 182, "level": "L-01", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 82}, {"id": 183, "level": "L-01", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 83}, {"id": 184, "level": "L-02", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 185, "level": "L-02", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 186, "level": "L-02", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 187, "level": "L-02", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 188, "level": "L-02", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 189, "level": "L-02", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 190, "level": "L-02", "floor": "A2", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 191, "level": "L-02", "floor": "Atrium", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 86}, {"id": 192, "level": "L-02", "floor": "A1", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 193, "level": "L-02", "floor": "A3", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 194, "level": "L-02", "floor": "A5", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 195, "level": "L-02", "floor": "A7/A8", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 196, "level": "L-02", "floor": "A6", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 197, "level": "L-02", "floor": "A4", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 198, "level": "L-02", "floor": "A2", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 87}, {"id": 199, "level": "L-02", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 87}, {"id": 200, "level": "L-02", "floor": "A1", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 201, "level": "L-02", "floor": "A3", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 202, "level": "L-02", "floor": "A5", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 203, "level": "L-02", "floor": "A7/A8", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 204, "level": "L-02", "floor": "A6", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 205, "level": "L-02", "floor": "A4", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 206, "level": "L-02", "floor": "A2", "task": "Face plates", "progress": 95.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 207, "level": "L-02", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "Floor Boxes water Damage", "source_row": 88}, {"id": 208, "level": "L-02", "floor": "A1", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 209, "level": "L-02", "floor": "A3", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 210, "level": "L-02", "floor": "A5", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 211, "level": "L-02", "floor": "A7/A8", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 212, "level": "L-02", "floor": "A6", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 213, "level": "L-02", "floor": "A4", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 214, "level": "L-02", "floor": "A2", "task": "Tested", "progress": 95.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 215, "level": "L-02", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "OUTSTANDING WORKS BY OTHERS AS PER ISSUED GA", "source_row": 89}, {"id": 216, "level": "L-02", "floor": "A1", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 217, "level": "L-02", "floor": "A3", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 218, "level": "L-02", "floor": "A5", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 219, "level": "L-02", "floor": "A7/A8", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 220, "level": "L-02", "floor": "A6", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 221, "level": "L-02", "floor": "A4", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 222, "level": "L-02", "floor": "A2", "task": "Labeled", "progress": 95.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 223, "level": "L-02", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "Reception Desks not installed", "source_row": 90}, {"id": 224, "level": "L-02", "floor": "A1", "task": "Comms rooms 02.PLT.006 Cab Install", "progress": 100.0, "blocker": "Containment not finished LL Zone H", "source_row": 91}, {"id": 225, "level": "L-02", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "pharmacys/billing/reception dado and containment no complete", "source_row": 92}, {"id": 226, "level": "L-02", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 93}, {"id": 227, "level": "L-02", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 94}, {"id": 228, "level": "L-02", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 95}, {"id": 229, "level": "L-02", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 96}, {"id": 230, "level": "L-02", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 97}, {"id": 231, "level": "L-02", "floor": "A1", "task": "Comms rooms 02.PLT.013 Cab Install", "progress": 100.0, "blocker": "", "source_row": 98}, {"id": 232, "level": "L-02", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 99}, {"id": 233, "level": "L-02", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 100}, {"id": 234, "level": "L-02", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 101}, {"id": 235, "level": "L-02", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 102}, {"id": 236, "level": "L-02", "floor": "A1", "task": "Panel Lables", "progress": 60.0, "blocker": "", "source_row": 103}, {"id": 237, "level": "L-02", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 104}, {"id": 238, "level": "L-02", "floor": "A1", "task": "Comms rooms 02.PLT.016 Cab Install", "progress": 100.0, "blocker": "", "source_row": 105}, {"id": 239, "level": "L-02", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 106}, {"id": 240, "level": "L-02", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 107}, {"id": 241, "level": "L-02", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 108}, {"id": 242, "level": "L-02", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 109}, {"id": 243, "level": "L-02", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 110}, {"id": 244, "level": "L-02", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 111}, {"id": 245, "level": "L-03", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 246, "level": "L-03", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 247, "level": "L-03", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 248, "level": "L-03", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 249, "level": "L-03", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 250, "level": "L-03", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 251, "level": "L-03", "floor": "A2", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 252, "level": "L-03", "floor": "Atrium", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 114}, {"id": 253, "level": "L-03", "floor": "A1", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 254, "level": "L-03", "floor": "A3", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 255, "level": "L-03", "floor": "A5", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 256, "level": "L-03", "floor": "A7/A8", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 257, "level": "L-03", "floor": "A6", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 258, "level": "L-03", "floor": "A4", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 259, "level": "L-03", "floor": "A2", "task": "2nd fix", "progress": 95.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 260, "level": "L-03", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "pendants and coils to be terminated all thetres x16", "source_row": 115}, {"id": 261, "level": "L-03", "floor": "A1", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 262, "level": "L-03", "floor": "A3", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 263, "level": "L-03", "floor": "A5", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 264, "level": "L-03", "floor": "A7/A8", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 265, "level": "L-03", "floor": "A6", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 266, "level": "L-03", "floor": "A4", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 267, "level": "L-03", "floor": "A2", "task": "Face plates", "progress": 95.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 268, "level": "L-03", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "Missing Back boxes for Pendants(BYUK)", "source_row": 116}, {"id": 269, "level": "L-03", "floor": "A1", "task": "Tested", "progress": 95.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 270, "level": "L-03", "floor": "A3", "task": "Tested", "progress": 95.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 271, "level": "L-03", "floor": "A5", "task": "Tested", "progress": 95.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 272, "level": "L-03", "floor": "A7/A8", "task": "Tested", "progress": 95.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 273, "level": "L-03", "floor": "A6", "task": "Tested", "progress": 95.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 274, "level": "L-03", "floor": "A4", "task": "Tested", "progress": 95.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 275, "level": "L-03", "floor": "A2", "task": "Tested", "progress": 90.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 276, "level": "L-03", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "reception desks not installed", "source_row": 117}, {"id": 277, "level": "L-03", "floor": "A1", "task": "Labeled", "progress": 95.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 278, "level": "L-03", "floor": "A3", "task": "Labeled", "progress": 95.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 279, "level": "L-03", "floor": "A5", "task": "Labeled", "progress": 95.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 280, "level": "L-03", "floor": "A7/A8", "task": "Labeled", "progress": 95.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 281, "level": "L-03", "floor": "A6", "task": "Labeled", "progress": 90.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 282, "level": "L-03", "floor": "A4", "task": "Labeled", "progress": 90.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 283, "level": "L-03", "floor": "A2", "task": "Labeled", "progress": 70.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 284, "level": "L-03", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "WORKS BY OTHERS ON DALUX.", "source_row": 118}, {"id": 285, "level": "L-03", "floor": "A1", "task": "Comms rooms 03.PLT.007 Cab Install", "progress": 100.0, "blocker": "", "source_row": 119}, {"id": 286, "level": "L-03", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 120}, {"id": 287, "level": "L-03", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 121}, {"id": 288, "level": "L-03", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 122}, {"id": 289, "level": "L-03", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 123}, {"id": 290, "level": "L-03", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 124}, {"id": 291, "level": "L-03", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 125}, {"id": 292, "level": "L-03", "floor": "A1", "task": "Comms rooms 03.PLT.020 Cab Install", "progress": 90.0, "blocker": "", "source_row": 126}, {"id": 293, "level": "L-03", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 127}, {"id": 294, "level": "L-03", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 128}, {"id": 295, "level": "L-03", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 129}, {"id": 296, "level": "L-03", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 130}, {"id": 297, "level": "L-03", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 131}, {"id": 298, "level": "L-03", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 132}, {"id": 299, "level": "L-03", "floor": "A1", "task": "Comms rooms 03.PLT.029 Cab Install", "progress": 100.0, "blocker": "", "source_row": 133}, {"id": 300, "level": "L-03", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 134}, {"id": 301, "level": "L-03", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 135}, {"id": 302, "level": "L-03", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 136}, {"id": 303, "level": "L-03", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 137}, {"id": 304, "level": "L-03", "floor": "A1", "task": "Panel Lables", "progress": 100.0, "blocker": "", "source_row": 138}, {"id": 305, "level": "L-03", "floor": "A1", "task": "Rack Labels", "progress": 100.0, "blocker": "", "source_row": 139}, {"id": 306, "level": "L-04", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 307, "level": "L-04", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 308, "level": "L-04", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 309, "level": "L-04", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 310, "level": "L-04", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 311, "level": "L-04", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 312, "level": "L-04", "floor": "A2", "task": "1st fix", "progress": 95.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 313, "level": "L-04", "floor": "Atrium", "task": "1st fix", "progress": 80.0, "blocker": "Atrium back boxes not installed", "source_row": 142}, {"id": 314, "level": "L-04", "floor": "A1", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 143}, {"id": 315, "level": "L-04", "floor": "A3", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 143}, {"id": 316, "level": "L-04", "floor": "A5", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 143}, {"id": 317, "level": "L-04", "floor": "A7/A8", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 143}, {"id": 318, "level": "L-04", "floor": "A6", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 143}, {"id": 319, "level": "L-04", "floor": "A4", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 143}, {"id": 320, "level": "L-04", "floor": "A2", "task": "2nd fix", "progress": 90.0, "blocker": "", "source_row": 143}, {"id": 321, "level": "L-04", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 143}, {"id": 322, "level": "L-04", "floor": "A1", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 323, "level": "L-04", "floor": "A3", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 324, "level": "L-04", "floor": "A5", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 325, "level": "L-04", "floor": "A7/A8", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 326, "level": "L-04", "floor": "A6", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 327, "level": "L-04", "floor": "A4", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 328, "level": "L-04", "floor": "A2", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 144}, {"id": 329, "level": "L-04", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 144}, {"id": 330, "level": "L-04", "floor": "A1", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 331, "level": "L-04", "floor": "A3", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 332, "level": "L-04", "floor": "A5", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 333, "level": "L-04", "floor": "A7/A8", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 334, "level": "L-04", "floor": "A6", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 335, "level": "L-04", "floor": "A4", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 336, "level": "L-04", "floor": "A2", "task": "Tested", "progress": 90.0, "blocker": "", "source_row": 145}, {"id": 337, "level": "L-04", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 145}, {"id": 338, "level": "L-04", "floor": "A1", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 339, "level": "L-04", "floor": "A3", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 340, "level": "L-04", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 341, "level": "L-04", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 342, "level": "L-04", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 343, "level": "L-04", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 344, "level": "L-04", "floor": "A2", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 345, "level": "L-04", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 146}, {"id": 346, "level": "L-04", "floor": "A1", "task": "Comms rooms 04.PLT.006 Cab Install", "progress": 100.0, "blocker": "", "source_row": 147}, {"id": 347, "level": "L-04", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 148}, {"id": 348, "level": "L-04", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 149}, {"id": 349, "level": "L-04", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 150}, {"id": 350, "level": "L-04", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 151}, {"id": 351, "level": "L-04", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 152}, {"id": 352, "level": "L-04", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 153}, {"id": 353, "level": "L-04", "floor": "A1", "task": "Comms rooms 04.PLT.012 Cab Install", "progress": 100.0, "blocker": "", "source_row": 154}, {"id": 354, "level": "L-04", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 155}, {"id": 355, "level": "L-04", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 156}, {"id": 356, "level": "L-04", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 157}, {"id": 357, "level": "L-04", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 158}, {"id": 358, "level": "L-04", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 159}, {"id": 359, "level": "L-04", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 160}, {"id": 360, "level": "L-04", "floor": "A1", "task": "Comms rooms 04.PLT.028 Cab Install", "progress": 100.0, "blocker": "", "source_row": 161}, {"id": 361, "level": "L-04", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 162}, {"id": 362, "level": "L-04", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 163}, {"id": 363, "level": "L-04", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 164}, {"id": 364, "level": "L-04", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 165}, {"id": 365, "level": "L-04", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 166}, {"id": 366, "level": "L-04", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 167}, {"id": 367, "level": "L-05", "floor": "A1", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 368, "level": "L-05", "floor": "A3", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 369, "level": "L-05", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 370, "level": "L-05", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 371, "level": "L-05", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 372, "level": "L-05", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 373, "level": "L-05", "floor": "A2", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 374, "level": "L-05", "floor": "Atrium", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 170}, {"id": 375, "level": "L-05", "floor": "A1", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 376, "level": "L-05", "floor": "A3", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 377, "level": "L-05", "floor": "A5", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 378, "level": "L-05", "floor": "A7/A8", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 379, "level": "L-05", "floor": "A6", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 380, "level": "L-05", "floor": "A4", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 381, "level": "L-05", "floor": "A2", "task": "2nd fix", "progress": 95.0, "blocker": "", "source_row": 171}, {"id": 382, "level": "L-05", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 171}, {"id": 383, "level": "L-05", "floor": "A1", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 172}, {"id": 384, "level": "L-05", "floor": "A3", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 172}, {"id": 385, "level": "L-05", "floor": "A5", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 172}, {"id": 386, "level": "L-05", "floor": "A7/A8", "task": "Face plates", "progress": 90.0, "blocker": "", "source_row": 172}, {"id": 387, "level": "L-05", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 172}, {"id": 388, "level": "L-05", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 172}, {"id": 389, "level": "L-05", "floor": "A2", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 172}, {"id": 390, "level": "L-05", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 172}, {"id": 391, "level": "L-05", "floor": "A1", "task": "Tested", "progress": 40.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 392, "level": "L-05", "floor": "A3", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 393, "level": "L-05", "floor": "A5", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 394, "level": "L-05", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 395, "level": "L-05", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 396, "level": "L-05", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 397, "level": "L-05", "floor": "A2", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 398, "level": "L-05", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "no reception desk installed", "source_row": 173}, {"id": 399, "level": "L-05", "floor": "A1", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 400, "level": "L-05", "floor": "A3", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 401, "level": "L-05", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 402, "level": "L-05", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 403, "level": "L-05", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 404, "level": "L-05", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 405, "level": "L-05", "floor": "A2", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 406, "level": "L-05", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 174}, {"id": 407, "level": "L-05", "floor": "A1", "task": "Comms rooms 05.PLT.006 Cab Install", "progress": 100.0, "blocker": "no workspace desks installed", "source_row": 175}, {"id": 408, "level": "L-05", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 176}, {"id": 409, "level": "L-05", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 177}, {"id": 410, "level": "L-05", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 178}, {"id": 411, "level": "L-05", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 179}, {"id": 412, "level": "L-05", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 180}, {"id": 413, "level": "L-05", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 181}, {"id": 414, "level": "L-05", "floor": "A1", "task": "Comms rooms 05.PLT.015 Cab Install", "progress": 100.0, "blocker": "", "source_row": 182}, {"id": 415, "level": "L-05", "floor": "A1", "task": "Panels Terminated", "progress": 80.0, "blocker": "", "source_row": 183}, {"id": 416, "level": "L-05", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 184}, {"id": 417, "level": "L-05", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 185}, {"id": 418, "level": "L-05", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 186}, {"id": 419, "level": "L-05", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 187}, {"id": 420, "level": "L-05", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 188}, {"id": 421, "level": "L-05", "floor": "A1", "task": "Comms rooms 05.PLT.018 Cab Install", "progress": 100.0, "blocker": "", "source_row": 189}, {"id": 422, "level": "L-05", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 190}, {"id": 423, "level": "L-05", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 191}, {"id": 424, "level": "L-05", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 192}, {"id": 425, "level": "L-05", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 193}, {"id": 426, "level": "L-05", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 194}, {"id": 427, "level": "L-05", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 195}, {"id": 428, "level": "L-06", "floor": "A3", "task": "1st fix", "progress": 0.0, "blocker": "awaiting containment plant rooms Zone B", "source_row": 198}, {"id": 429, "level": "L-06", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "awaiting containment plant rooms Zone B", "source_row": 198}, {"id": 430, "level": "L-06", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "awaiting containment plant rooms Zone B", "source_row": 198}, {"id": 431, "level": "L-06", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "awaiting containment plant rooms Zone B", "source_row": 198}, {"id": 432, "level": "L-06", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "awaiting containment plant rooms Zone B", "source_row": 198}, {"id": 433, "level": "L-06", "floor": "Atrium", "task": "1st fix", "progress": 95.0, "blocker": "awaiting containment plant rooms Zone B", "source_row": 198}, {"id": 434, "level": "L-06", "floor": "A3", "task": "2nd fix", "progress": 0.0, "blocker": "awaiting containment sky fibre Zone B", "source_row": 199}, {"id": 435, "level": "L-06", "floor": "A5", "task": "2nd fix", "progress": 90.0, "blocker": "awaiting containment sky fibre Zone B", "source_row": 199}, {"id": 436, "level": "L-06", "floor": "A7/A8", "task": "2nd fix", "progress": 90.0, "blocker": "awaiting containment sky fibre Zone B", "source_row": 199}, {"id": 437, "level": "L-06", "floor": "A6", "task": "2nd fix", "progress": 90.0, "blocker": "awaiting containment sky fibre Zone B", "source_row": 199}, {"id": 438, "level": "L-06", "floor": "A4", "task": "2nd fix", "progress": 90.0, "blocker": "awaiting containment sky fibre Zone B", "source_row": 199}, {"id": 439, "level": "L-06", "floor": "Atrium", "task": "2nd fix", "progress": 0.0, "blocker": "awaiting containment sky fibre Zone B", "source_row": 199}, {"id": 440, "level": "L-06", "floor": "A3", "task": "Face plates", "progress": 0.0, "blocker": "No reception desks installed", "source_row": 200}, {"id": 441, "level": "L-06", "floor": "A5", "task": "Face plates", "progress": 0.0, "blocker": "No reception desks installed", "source_row": 200}, {"id": 442, "level": "L-06", "floor": "A7/A8", "task": "Face plates", "progress": 0.0, "blocker": "No reception desks installed", "source_row": 200}, {"id": 443, "level": "L-06", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "No reception desks installed", "source_row": 200}, {"id": 444, "level": "L-06", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "No reception desks installed", "source_row": 200}, {"id": 445, "level": "L-06", "floor": "Atrium", "task": "Face plates", "progress": 0.0, "blocker": "No reception desks installed", "source_row": 200}, {"id": 446, "level": "L-06", "floor": "A3", "task": "Tested", "progress": 0.0, "blocker": "no workspace desks installed", "source_row": 201}, {"id": 447, "level": "L-06", "floor": "A5", "task": "Tested", "progress": 0.0, "blocker": "no workspace desks installed", "source_row": 201}, {"id": 448, "level": "L-06", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "no workspace desks installed", "source_row": 201}, {"id": 449, "level": "L-06", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "no workspace desks installed", "source_row": 201}, {"id": 450, "level": "L-06", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "no workspace desks installed", "source_row": 201}, {"id": 451, "level": "L-06", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "no workspace desks installed", "source_row": 201}, {"id": 452, "level": "L-06", "floor": "A3", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 202}, {"id": 453, "level": "L-06", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 202}, {"id": 454, "level": "L-06", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 202}, {"id": 455, "level": "L-06", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 202}, {"id": 456, "level": "L-06", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 202}, {"id": 457, "level": "L-06", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 202}, {"id": 458, "level": "L-07", "floor": "A7/A8-LL", "task": "1st fix", "progress": 80.0, "blocker": "", "source_row": 220}, {"id": 459, "level": "L-07", "floor": "A5/LL", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 220}, {"id": 460, "level": "L-07", "floor": "A5/HL", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 220}, {"id": 461, "level": "L-07", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 220}, {"id": 462, "level": "L-07", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 220}, {"id": 463, "level": "L-07", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 220}, {"id": 464, "level": "L-07", "floor": "A6 /LL", "task": "1st fix", "progress": 80.0, "blocker": "", "source_row": 220}, {"id": 465, "level": "L-07", "floor": "A4/LL", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 220}, {"id": 466, "level": "L-07", "floor": "Atrium", "task": "1st fix", "progress": 90.0, "blocker": "", "source_row": 220}, {"id": 467, "level": "L-07", "floor": "A5/LL", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 468, "level": "L-07", "floor": "A5/HL", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 469, "level": "L-07", "floor": "A7/A8", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 470, "level": "L-07", "floor": "A6", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 471, "level": "L-07", "floor": "A4", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 472, "level": "L-07", "floor": "A6 /LL", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 473, "level": "L-07", "floor": "A4/LL", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 221}, {"id": 474, "level": "L-07", "floor": "Atrium", "task": "2nd fix", "progress": 100.0, "blocker": "", "source_row": 221}, {"id": 475, "level": "L-07", "floor": "A5/LL", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 476, "level": "L-07", "floor": "A5/HL", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 477, "level": "L-07", "floor": "A7/A8", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 478, "level": "L-07", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 479, "level": "L-07", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 480, "level": "L-07", "floor": "A6 /LL", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 481, "level": "L-07", "floor": "A4/LL", "task": "Face plates", "progress": 0.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 482, "level": "L-07", "floor": "Atrium", "task": "Face plates", "progress": 100.0, "blocker": "Awaiting Containment outside 07.PLT.009", "source_row": 222}, {"id": 483, "level": "L-07", "floor": "A5/LL", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 484, "level": "L-07", "floor": "A5/HL", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 485, "level": "L-07", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 486, "level": "L-07", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 487, "level": "L-07", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 488, "level": "L-07", "floor": "A6 /LL", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 489, "level": "L-07", "floor": "A4/LL", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 490, "level": "L-07", "floor": "Atrium", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 223}, {"id": 491, "level": "L-07", "floor": "A5/LL", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 492, "level": "L-07", "floor": "A5/HL", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 493, "level": "L-07", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 494, "level": "L-07", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 495, "level": "L-07", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 496, "level": "L-07", "floor": "A6 /LL", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 497, "level": "L-07", "floor": "A4/LL", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 498, "level": "L-07", "floor": "Atrium", "task": "Labeled", "progress": 0.0, "blocker": "Low Level zone A6 incomplete containment", "source_row": 224}, {"id": 499, "level": "L-07", "floor": "A7/A8-LL", "task": "Comms rooms 07.PLT.009 Cab Install", "progress": 100.0, "blocker": "", "source_row": 225}, {"id": 500, "level": "L-07", "floor": "A7/A8-LL", "task": "Panels Terminated", "progress": 60.0, "blocker": "", "source_row": 226}, {"id": 501, "level": "L-07", "floor": "A7/A8-LL", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 227}, {"id": 502, "level": "L-07", "floor": "A7/A8-LL", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 228}, {"id": 503, "level": "L-07", "floor": "A7/A8-LL", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 229}, {"id": 504, "level": "L-07", "floor": "A7/A8-LL", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 230}, {"id": 505, "level": "L-07", "floor": "A7/A8-LL", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 231}, {"id": 506, "level": "L-07", "floor": "A7/A8-LL", "task": "Comms rooms 07.PLT.011 Cab Install", "progress": 100.0, "blocker": "", "source_row": 232}, {"id": 507, "level": "L-07", "floor": "A7/A8-LL", "task": "Panels Terminated", "progress": 0.0, "blocker": "", "source_row": 233}, {"id": 508, "level": "L-07", "floor": "A7/A8-LL", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 234}, {"id": 509, "level": "L-07", "floor": "A7/A8-LL", "task": "Panel Earths", "progress": 0.0, "blocker": "", "source_row": 235}, {"id": 510, "level": "L-07", "floor": "A7/A8-LL", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 236}, {"id": 511, "level": "L-07", "floor": "A7/A8-LL", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 237}, {"id": 512, "level": "L-07", "floor": "A7/A8-LL", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 238}, {"id": 513, "level": "L-08", "floor": "A5", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 241}, {"id": 514, "level": "L-08", "floor": "A7/A8", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 241}, {"id": 515, "level": "L-08", "floor": "A6", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 241}, {"id": 516, "level": "L-08", "floor": "A4", "task": "1st fix", "progress": 95.0, "blocker": "", "source_row": 241}, {"id": 517, "level": "L-08", "floor": "A5", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 242}, {"id": 518, "level": "L-08", "floor": "A7/A8", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 242}, {"id": 519, "level": "L-08", "floor": "A6", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 242}, {"id": 520, "level": "L-08", "floor": "A4", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 242}, {"id": 521, "level": "L-08", "floor": "A5", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 243}, {"id": 522, "level": "L-08", "floor": "A7/A8", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 243}, {"id": 523, "level": "L-08", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 243}, {"id": 524, "level": "L-08", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 243}, {"id": 525, "level": "L-08", "floor": "A5", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 244}, {"id": 526, "level": "L-08", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 244}, {"id": 527, "level": "L-08", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 244}, {"id": 528, "level": "L-08", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 244}, {"id": 529, "level": "L-08", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 245}, {"id": 530, "level": "L-08", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 245}, {"id": 531, "level": "L-08", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 245}, {"id": 532, "level": "L-08", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 245}, {"id": 533, "level": "L-08", "floor": "A1", "task": "Comms rooms 08.PLT.011 Cab Install", "progress": 100.0, "blocker": "", "source_row": 246}, {"id": 534, "level": "L-08", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 247}, {"id": 535, "level": "L-08", "floor": "A1", "task": "Cable Management", "progress": 100.0, "blocker": "", "source_row": 248}, {"id": 536, "level": "L-08", "floor": "A1", "task": "Panel Earths", "progress": 0.0, "blocker": "", "source_row": 249}, {"id": 537, "level": "L-08", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 250}, {"id": 538, "level": "L-08", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 251}, {"id": 539, "level": "L-08", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 252}, {"id": 540, "level": "L-08", "floor": "A1", "task": "Comms rooms 08.PLT.013 Cab Install", "progress": 100.0, "blocker": "", "source_row": 253}, {"id": 541, "level": "L-08", "floor": "A1", "task": "Panels Terminated", "progress": 100.0, "blocker": "", "source_row": 254}, {"id": 542, "level": "L-08", "floor": "A1", "task": "Cable Management", "progress": 0.0, "blocker": "", "source_row": 255}, {"id": 543, "level": "L-08", "floor": "A1", "task": "Panel Earths", "progress": 100.0, "blocker": "", "source_row": 256}, {"id": 544, "level": "L-08", "floor": "A1", "task": "Pdu install", "progress": 100.0, "blocker": "", "source_row": 257}, {"id": 545, "level": "L-08", "floor": "A1", "task": "Panel Lables", "progress": 0.0, "blocker": "", "source_row": 258}, {"id": 546, "level": "L-08", "floor": "A1", "task": "Rack Labels", "progress": 0.0, "blocker": "", "source_row": 259}, {"id": 547, "level": "L-09", "floor": "A5", "task": "1st fix", "progress": 0.0, "blocker": "", "source_row": 262}, {"id": 548, "level": "L-09", "floor": "A7/A8", "task": "1st fix", "progress": 0.0, "blocker": "", "source_row": 262}, {"id": 549, "level": "L-09", "floor": "A6", "task": "1st fix", "progress": 0.0, "blocker": "", "source_row": 262}, {"id": 550, "level": "L-09", "floor": "A4", "task": "1st fix", "progress": 0.0, "blocker": "", "source_row": 262}, {"id": 551, "level": "L-09", "floor": "A5", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 263}, {"id": 552, "level": "L-09", "floor": "A7/A8", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 263}, {"id": 553, "level": "L-09", "floor": "A6", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 263}, {"id": 554, "level": "L-09", "floor": "A4", "task": "2nd fix", "progress": 0.0, "blocker": "", "source_row": 263}, {"id": 555, "level": "L-09", "floor": "A5", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 264}, {"id": 556, "level": "L-09", "floor": "A7/A8", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 264}, {"id": 557, "level": "L-09", "floor": "A6", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 264}, {"id": 558, "level": "L-09", "floor": "A4", "task": "Face plates", "progress": 0.0, "blocker": "", "source_row": 264}, {"id": 559, "level": "L-09", "floor": "A5", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 265}, {"id": 560, "level": "L-09", "floor": "A7/A8", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 265}, {"id": 561, "level": "L-09", "floor": "A6", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 265}, {"id": 562, "level": "L-09", "floor": "A4", "task": "Tested", "progress": 0.0, "blocker": "", "source_row": 265}, {"id": 563, "level": "L-09", "floor": "A5", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 266}, {"id": 564, "level": "L-09", "floor": "A7/A8", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 266}, {"id": 565, "level": "L-09", "floor": "A6", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 266}, {"id": 566, "level": "L-09", "floor": "A4", "task": "Labeled", "progress": 0.0, "blocker": "", "source_row": 266}];
+    const SOURCE_ISSUES = [{"id": 1, "issue_no": "QA.DA.380", "type": "Damage", "date_modified": "2026-03-05 09:17", "date_created": "2026-03-05 09:17", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Damage", "message": "Containment damaged cause un known , repaired by interlink", "deadline": "", "responsible": "Petre Stan, Interlinked Group", "level": "L-03", "room": "Circulation 03.SUR.008", "building": "Oriel", "source_row": 7}, {"id": 2, "issue_no": "QA.DA.379", "type": "Damage", "date_modified": "2026-03-05 09:09", "date_created": "2026-03-05 09:09", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Damage", "message": "Damaged caused by others", "deadline": "", "responsible": "Petre Stan, Interlinked Group", "level": "L-07", "room": "Large Office 07.LEA.010", "building": "Oriel", "source_row": 8}, {"id": 3, "issue_no": "QA.IW.4014", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:37", "date_created": "2026-03-04 11:37", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing towards the conduit", "message": "Containment on L3 towards corpex for floor box on L4 missing", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Circulation 04.CIR.002", "building": "Oriel", "source_row": 9}, {"id": 4, "issue_no": "QA.IW.4013", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:29", "date_created": "2026-03-04 11:29", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment and box missing for WAP", "message": "Containment and back box missing for WAP", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Corporate Admin MEH & IoO 04.AMI.002", "building": "Oriel", "source_row": 10}, {"id": 5, "issue_no": "QA.IW.4012", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:26", "date_created": "2026-03-04 11:26", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing for lighting control", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Riser 04.COR.035", "building": "Oriel", "source_row": 11}, {"id": 6, "issue_no": "QA.IW.4011", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:26", "date_created": "2026-03-04 11:26", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing for DAS", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Circulation 04.CIR.002", "building": "Oriel", "source_row": 12}, {"id": 7, "issue_no": "QA.IW.4010", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:25", "date_created": "2026-03-04 11:25", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing for Wap", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Corporate Admin MEH & IoO 04.AMI.002", "building": "Oriel", "source_row": 13}, {"id": 8, "issue_no": "QA.IW.4009", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:25", "date_created": "2026-03-04 11:25", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box missing for wap", "message": "Back box missing for WAP", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Circulation 04.CIR.002", "building": "Oriel", "source_row": 14}, {"id": 9, "issue_no": "QA.IW.4008", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:24", "date_created": "2026-03-04 11:24", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missinng", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Circulation 04.CIR.002", "building": "Oriel", "source_row": 15}, {"id": 10, "issue_no": "QA.IW.4007", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:21", "date_created": "2026-03-04 11:21", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing towards the corpex for the floor box", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-05", "room": "Wait 05.ODR.095", "building": "Oriel", "source_row": 16}, {"id": 11, "issue_no": "QA.IW.4006", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:20", "date_created": "2026-03-04 11:20", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment incomplete", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Circulation 04.CIR.002", "building": "Oriel", "source_row": 17}, {"id": 12, "issue_no": "QA.IW.4004", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:19", "date_created": "2026-03-04 11:19", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Corprex not connected to the kiosk", "message": "Corpex from L4 is not connected to the kiosk on L5", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-05", "room": "Check-in Kiosk 05.ODR.093", "building": "Oriel", "source_row": 18}, {"id": 13, "issue_no": "QA.IW.4003", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:19", "date_created": "2026-03-04 11:19", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.040", "building": "Oriel", "source_row": 19}, {"id": 14, "issue_no": "QA.IW.4002", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:18", "date_created": "2026-03-04 11:18", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing for Das", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.040", "building": "Oriel", "source_row": 20}, {"id": 15, "issue_no": "QA.IW.4001", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:18", "date_created": "2026-03-04 11:18", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "2x backbox missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.039", "building": "Oriel", "source_row": 21}, {"id": 16, "issue_no": "QA.IW.4000", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:18", "date_created": "2026-03-04 11:18", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.039", "building": "Oriel", "source_row": 22}, {"id": 17, "issue_no": "QA.IW.3999", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:12", "date_created": "2026-03-04 11:12", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Conduit and box missing", "message": "Containment and box missing", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.021", "building": "Oriel", "source_row": 23}, {"id": 18, "issue_no": "QA.IW.3998", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:12", "date_created": "2026-03-04 11:12", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Conduit and box missing", "message": "Containment and box missing for CCTV", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Core Circulation 04.COR.003", "building": "Oriel", "source_row": 24}, {"id": 19, "issue_no": "QA.IW.3997", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:12", "date_created": "2026-03-04 11:12", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing for cctv", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Core Circulation 04.COR.003", "building": "Oriel", "source_row": 25}, {"id": 20, "issue_no": "QA.IW.3996", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:12", "date_created": "2026-03-04 11:12", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.009", "building": "Oriel", "source_row": 26}, {"id": 21, "issue_no": "QA.IW.3995", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:01", "date_created": "2026-03-04 11:01", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "2x backboxes missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.021", "building": "Oriel", "source_row": 27}, {"id": 22, "issue_no": "QA.IW.3994", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:01", "date_created": "2026-03-04 11:01", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "2x backboxes missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.021", "building": "Oriel", "source_row": 28}, {"id": 23, "issue_no": "QA.IW.3993", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 11:00", "date_created": "2026-03-04 11:00", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.021", "building": "Oriel", "source_row": 29}, {"id": 24, "issue_no": "QA.IW.3992", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:53", "date_created": "2026-03-04 10:53", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing for BMS Panel", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.021", "building": "Oriel", "source_row": 30}, {"id": 25, "issue_no": "QA.IW.3991", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:53", "date_created": "2026-03-04 10:53", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing for WAP", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.019", "building": "Oriel", "source_row": 31}, {"id": 26, "issue_no": "QA.IW.3990", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:23", "date_created": "2026-03-04 10:23", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Final location TBC", "message": "CCTV final location TBC", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Smoke Lobby 04.CIR.001", "building": "Oriel", "source_row": 32}, {"id": 27, "issue_no": "QA.IW.3989", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:22", "date_created": "2026-03-04 10:22", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Back box missing for BMS", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.009", "building": "Oriel", "source_row": 33}, {"id": 28, "issue_no": "QA.IW.3988", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:22", "date_created": "2026-03-04 10:22", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Final position TBC", "message": "Final position TBC", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.009", "building": "Oriel", "source_row": 34}, {"id": 29, "issue_no": "QA.IW.3986", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:11", "date_created": "2026-03-04 10:11", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.009", "building": "Oriel", "source_row": 35}, {"id": 30, "issue_no": "QA.IW.3985", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:11", "date_created": "2026-03-04 10:11", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "2x backboxes missing for Das and Wap", "deadline": "2026-03-09", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Private room 04.EDU.002", "building": "Oriel", "source_row": 36}, {"id": 31, "issue_no": "QA.IW.3984", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 10:02", "date_created": "2026-03-04 10:02", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box missing for wap", "message": "Back box missing for WAP", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Interstitial Plant 04.PLT.009", "building": "Oriel", "source_row": 37}, {"id": 32, "issue_no": "QA.IW.3983", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 09:55", "date_created": "2026-03-04 09:55", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Store 04.EDU.005", "building": "Oriel", "source_row": 38}, {"id": 33, "issue_no": "QA.IW.3982", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 09:29", "date_created": "2026-03-04 09:29", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "2x backboxes missing for WAP and DAS", "deadline": "2026-03-06", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Classroom (25 students) 04.EDU.007", "building": "Oriel", "source_row": 39}, {"id": 34, "issue_no": "QA.IW.3981", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 09:24", "date_created": "2026-03-04 09:24", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Unknow final location", "message": "Final location for Video Intercoom TBC", "deadline": "2026-03-06", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Office 04.EDU.009", "building": "Oriel", "source_row": 40}, {"id": 35, "issue_no": "QA.IW.3980", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 09:22", "date_created": "2026-03-04 09:22", "if_zone": "ZA", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Missing backbox for Wap", "deadline": "2026-03-06", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Quiet Study 04.EDU.010", "building": "Oriel", "source_row": 41}, {"id": 36, "issue_no": "QA.IW.3979", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 09:21", "date_created": "2026-03-04 09:21", "if_zone": "ZA", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Incompleted works", "message": "Work stations/desks missing", "deadline": "2026-03-06", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Quiet Study 04.EDU.010", "building": "Oriel", "source_row": 42}, {"id": 37, "issue_no": "QA.IW.3978", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-04 09:18", "date_created": "2026-03-04 09:18", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Missing backbox and gland for BMS panel", "deadline": "2026-03-06", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-04", "room": "Electrical Riser 04.PLT.001", "building": "Oriel", "source_row": 43}, {"id": 38, "issue_no": "QA.QI.6746", "type": "Quality Issue (Snag, Incomplete Work, Make Good, Damage)", "date_modified": "2026-03-02 14:52", "date_created": "2026-03-02 07:52", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Data snag", "message": "Client suppling WAP units they are not on site yet. Ref.Andy Sayers", "deadline": "", "responsible": "Adam Fuller, Bouygues UK", "level": "L-02", "room": "Consult / Exam Room Optometry 02.OPT.008", "building": "Oriel", "source_row": 44}, {"id": 39, "issue_no": "QA.IW.2200", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-03-02 14:47", "date_created": "2025-08-29 08:48", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Secondary containment missing", "deadline": "2025-08-30", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-02", "room": "Wait 02.ODR.002", "building": "Oriel", "source_row": 45}, {"id": 40, "issue_no": "QA.IW.3796", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-18 10:18", "date_created": "2026-02-16 10:38", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Gland missing for bedhead", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.191", "building": "Oriel", "source_row": 46}, {"id": 41, "issue_no": "QA.IW.3853", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-17 14:48", "date_created": "2026-02-17 14:48", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "ELV containment missing", "deadline": "2026-02-20", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-08", "room": "Reception 08.TSC.006", "building": "Oriel", "source_row": 47}, {"id": 42, "issue_no": "QA.IW.3830", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 12:40", "date_created": "2026-02-16 12:40", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box missing for wap", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base CYP 03.SCY.036", "building": "Oriel", "source_row": 48}, {"id": 43, "issue_no": "QA.IW.3829", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 12:40", "date_created": "2026-02-16 12:40", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Circulation 03.SUR.173", "building": "Oriel", "source_row": 49}, {"id": 44, "issue_no": "QA.IW.3826", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 11:01", "date_created": "2026-02-16 11:01", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base CYP 03.SCY.036", "building": "Oriel", "source_row": 50}, {"id": 45, "issue_no": "QA.IW.3822", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:58", "date_created": "2026-02-16 10:58", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Scrub 03.SUR.208", "building": "Oriel", "source_row": 51}, {"id": 46, "issue_no": "QA.IW.3821", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:57", "date_created": "2026-02-16 10:57", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Battery 03.PLT.025", "building": "Oriel", "source_row": 52}, {"id": 47, "issue_no": "QA.IW.3819", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:57", "date_created": "2026-02-16 10:57", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back boxes missing for pendants", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.203", "building": "Oriel", "source_row": 53}, {"id": 48, "issue_no": "QA.IW.3818", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:53", "date_created": "2026-02-16 10:53", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing for clock", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Scrub 03.SUR.202", "building": "Oriel", "source_row": 54}, {"id": 49, "issue_no": "QA.IW.3817", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:52", "date_created": "2026-02-16 10:52", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.193", "building": "Oriel", "source_row": 55}, {"id": 50, "issue_no": "QA.IW.3816", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:52", "date_created": "2026-02-16 10:52", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing for Das", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.192", "building": "Oriel", "source_row": 56}, {"id": 51, "issue_no": "QA.IW.3809", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:51", "date_created": "2026-02-16 10:51", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing for H L", "message": "Containment missing for HL", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.186", "building": "Oriel", "source_row": 57}, {"id": 52, "issue_no": "QA.IW.3808", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:50", "date_created": "2026-02-16 10:50", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Dado missing", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.210", "building": "Oriel", "source_row": 58}, {"id": 53, "issue_no": "QA.IW.3807", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:49", "date_created": "2026-02-16 10:49", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "IPS 03.PLT.024", "building": "Oriel", "source_row": 59}, {"id": 54, "issue_no": "QA.IW.3802", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:47", "date_created": "2026-02-16 10:47", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.185", "building": "Oriel", "source_row": 60}, {"id": 55, "issue_no": "QA.IW.3795", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:38", "date_created": "2026-02-16 10:38", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backboxes for pendant missing", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.157", "building": "Oriel", "source_row": 61}, {"id": 56, "issue_no": "QA.IW.3794", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 10:11", "date_created": "2026-02-16 10:11", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Dado incompleted backboxes missing", "deadline": "2026-02-20", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.159", "building": "Oriel", "source_row": 62}, {"id": 57, "issue_no": "QA.IW.3788", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-16 09:40", "date_created": "2026-02-16 09:40", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing for HL", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.152", "building": "Oriel", "source_row": 63}, {"id": 58, "issue_no": "QA.QI.4369", "type": "Quality Issue (Snag, Incomplete Work, Make Good, Damage)", "date_modified": "2026-02-11 14:17", "date_created": "2025-11-20 15:38", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Missing data cabling", "message": "close out and deal with interlink direct.", "deadline": "2025-12-19", "responsible": "Andy Sayers, Bouygues UK - Electrical", "level": "L-01", "room": "Distribution Board 01.PLT.067", "building": "Oriel", "source_row": 64}, {"id": 59, "issue_no": "QA.IW.3733", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 15:30", "date_created": "2026-02-09 15:30", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing for HL", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.145", "building": "Oriel", "source_row": 65}, {"id": 60, "issue_no": "QA.IW.3732", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 15:26", "date_created": "2026-02-09 15:26", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Holes missing in dado", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.141", "building": "Oriel", "source_row": 66}, {"id": 61, "issue_no": "QA.IW.3731", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 15:23", "date_created": "2026-02-09 15:23", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Dado incompleted", "message": "Dado missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.149", "building": "Oriel", "source_row": 67}, {"id": 62, "issue_no": "QA.IW.3729", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 15:17", "date_created": "2026-02-09 15:17", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "IPS 03.PLT.008", "building": "Oriel", "source_row": 68}, {"id": 63, "issue_no": "QA.IW.3726", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:51", "date_created": "2026-02-09 14:51", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Reception desk missing", "message": "Reception desk missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base 03.SUR.061", "building": "Oriel", "source_row": 69}, {"id": 64, "issue_no": "QA.IW.3725", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:38", "date_created": "2026-02-09 14:38", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Dado in wrong place", "message": "Dado in wrong place", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base 03.SUR.056", "building": "Oriel", "source_row": 70}, {"id": 65, "issue_no": "QA.IW.3724", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:34", "date_created": "2026-02-09 14:34", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backboxes missjng for data cables", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Distribution Board 03.PLT.043", "building": "Oriel", "source_row": 71}, {"id": 66, "issue_no": "QA.IW.3722", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:32", "date_created": "2026-02-09 14:32", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Cable to final position", "message": "Backbox missing", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Post-Op/ Discharge High Volume 03.SUR.050", "building": "Oriel", "source_row": 72}, {"id": 67, "issue_no": "QA.IW.3719", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:25", "date_created": "2026-02-09 14:25", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Dado incompleted,holes not drilled", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room High Volume 03.SUR.037", "building": "Oriel", "source_row": 73}, {"id": 68, "issue_no": "QA.IW.3718", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:19", "date_created": "2026-02-09 14:19", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Desk missing", "deadline": "2026-02-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base High Volume 03.SUR.009", "building": "Oriel", "source_row": 74}, {"id": 69, "issue_no": "QA.IW.3716", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:05", "date_created": "2026-02-09 14:05", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room High Volume 03.SUR.031", "building": "Oriel", "source_row": 75}, {"id": 70, "issue_no": "QA.IW.3715", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 14:04", "date_created": "2026-02-09 14:04", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Dado holes missing", "message": "Dado holes missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room High Volume 03.SUR.031", "building": "Oriel", "source_row": 76}, {"id": 71, "issue_no": "QA.IW.3709", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 13:52", "date_created": "2026-02-09 13:52", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing for CCTV", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Circulation 03.SUR.223", "building": "Oriel", "source_row": 77}, {"id": 72, "issue_no": "QA.IW.3707", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 13:50", "date_created": "2026-02-09 13:50", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Distribution Board 03.PLT.031", "building": "Oriel", "source_row": 78}, {"id": 73, "issue_no": "QA.IW.3705", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-09 13:43", "date_created": "2026-02-09 13:43", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Reception desk missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base CYP 03.SCY.012", "building": "Oriel", "source_row": 79}, {"id": 74, "issue_no": "QA.QI.4297", "type": "Quality Issue (Snag, Incomplete Work, Make Good, Damage)", "date_modified": "2026-02-09 09:34", "date_created": "2025-11-18 13:32", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Missing end cap", "message": "Missing end cap", "deadline": "2025-11-21", "responsible": "Mateusz Kwasnik, Bouygues UK", "level": "L-07", "room": "Circulation 07.CIR.002", "building": "Oriel", "source_row": 80}, {"id": 75, "issue_no": "QA.IW.3659", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-06 14:28", "date_created": "2026-02-06 14:28", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Data basket not linked to riser containment", "deadline": "2026-02-09", "responsible": "Adam Fuller, Bouygues UK", "level": "L-03", "room": "", "building": "Oriel", "source_row": 81}, {"id": 76, "issue_no": "QA.IW.3657", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-02-06 13:54", "date_created": "2026-02-06 13:54", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Holes requried", "message": "Holes need to be drill for data cables", "deadline": "2026-02-09", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-06", "room": "Bench Equipment Room 06.WET.033", "building": "Oriel", "source_row": 82}, {"id": 77, "issue_no": "QA.IW.3636", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-01-29 11:59", "date_created": "2026-01-29 11:59", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Kiosk boxes missing", "message": "Kiosk desk missing", "deadline": "", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-05", "room": "Check-in Kiosk 05.ODR.093", "building": "Oriel", "source_row": 83}, {"id": 78, "issue_no": "QA.IW.3545", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-01-22 08:01", "date_created": "2026-01-22 08:01", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Medical Records LG.ODR.001", "building": "Oriel", "source_row": 84}, {"id": 79, "issue_no": "QA.IW.3544", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-01-22 08:00", "date_created": "2026-01-22 08:00", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "General Workshop & Non-hazardous Consumables Storage LG.FM.007", "building": "Oriel", "source_row": 85}, {"id": 80, "issue_no": "QA.IW.3433", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-01-14 09:19", "date_created": "2026-01-14 09:19", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-UG", "room": "Classroom (15 students) UG.EDU.015", "building": "Oriel", "source_row": 86}, {"id": 81, "issue_no": "QA.IW.3392", "type": "Incomplete Work (Outstanding)", "date_modified": "2026-01-08 09:47", "date_created": "2026-01-08 09:47", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Wall and containment not finished,", "message": "Wall and containment not finished", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Consult / Exam Room LG.AEU.053", "building": "Oriel", "source_row": 87}, {"id": 82, "issue_no": "QA.IW.3163", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-12-04 10:36", "date_created": "2025-12-04 10:36", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Bac box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Consult / Exam Room LG.AEU.021", "building": "Oriel", "source_row": 88}, {"id": 83, "issue_no": "QA.IW.3162", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-12-04 10:20", "date_created": "2025-12-04 10:20", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Conduit and box missing", "message": "Conduit and box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.211", "building": "Oriel", "source_row": 89}, {"id": 84, "issue_no": "QA.IW.3161", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-12-04 10:20", "date_created": "2025-12-04 10:20", "if_zone": "ZH", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Consult / Exam Room LG.AEU.069", "building": "Oriel", "source_row": 90}, {"id": 85, "issue_no": "QA.IW.3160", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-12-04 10:20", "date_created": "2025-12-04 10:20", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing for cctv", "deadline": "", "responsible": "Mateusz Kwasnik, Bouygues UK", "level": "L-UG", "room": "Circulation UG.ODR.022", "building": "Oriel", "source_row": 91}, {"id": 86, "issue_no": "QA.IW.3072", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-25 09:19", "date_created": "2025-11-25 09:19", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "Mateusz Kwasnik, Bouygues UK", "level": "L-UG", "room": "Circulation UG.ODR.022", "building": "Oriel", "source_row": 92}, {"id": 87, "issue_no": "QA.IW.3071", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-25 08:31", "date_created": "2025-11-25 08:31", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Circulation LG.AEU.075", "building": "Oriel", "source_row": 93}, {"id": 88, "issue_no": "QA.IW.3070", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-25 08:31", "date_created": "2025-11-25 08:31", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Circulation LG.AEU.075", "building": "Oriel", "source_row": 94}, {"id": 89, "issue_no": "QA.IW.3023", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-19 10:40", "date_created": "2025-11-19 10:40", "if_zone": "", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Data basket not linked zone H can not be wired", "deadline": "2025-11-24", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Circulation 03.SUR.161", "building": "Oriel", "source_row": 95}, {"id": 90, "issue_no": "QA.IW.2985", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-17 12:29", "date_created": "2025-11-17 12:29", "if_zone": "ZG", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-UG", "room": "Consult / Exam Room Orthoptics UG.ODR.018", "building": "Oriel", "source_row": 96}, {"id": 91, "issue_no": "QA.IW.2849", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-13 07:13", "date_created": "2025-11-13 07:13", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing for room booking", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Circulation LG.AEU.075", "building": "Oriel", "source_row": 97}, {"id": 92, "issue_no": "QA.IW.2844", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-10 08:54", "date_created": "2025-11-10 08:54", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Elv incomplete", "deadline": "2025-11-13", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-06", "room": "Preparation Room 06.WET.019", "building": "Oriel", "source_row": 98}, {"id": 93, "issue_no": "QA.IW.2843", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-08 07:53", "date_created": "2025-11-08 07:53", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "No containment", "message": "No conduit in the wall,but the back box is there", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-05", "room": "EM Cutting Lab 05.WET.111", "building": "Oriel", "source_row": 99}, {"id": 94, "issue_no": "QA.IW.2842", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-08 07:46", "date_created": "2025-11-08 07:46", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing for printer", "deadline": "", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-07", "room": "Open Plan Office 07.TEC.019", "building": "Oriel", "source_row": 100}, {"id": 95, "issue_no": "QA.IW.2840", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-07 10:41", "date_created": "2025-11-07 10:41", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Dado missing", "message": "Dado missing", "deadline": "", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-07", "room": "Study Booth 07.TEC.017", "building": "Oriel", "source_row": 101}, {"id": 96, "issue_no": "QA.IW.2832", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-04 15:29", "date_created": "2025-11-04 15:29", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-05", "room": "X Ray Processor 05.WET.002", "building": "Oriel", "source_row": 102}, {"id": 97, "issue_no": "QA.IW.2823", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-04 11:31", "date_created": "2025-11-04 11:31", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backbox missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-05", "room": "Meeting Room 05.SWA.004", "building": "Oriel", "source_row": 103}, {"id": 98, "issue_no": "QA.IW.2817", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-04 10:28", "date_created": "2025-11-04 10:28", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Stab off missing", "message": "Stab off missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Circulation LG.AEU.075", "building": "Oriel", "source_row": 104}, {"id": 99, "issue_no": "QA.IW.2816", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-11-04 10:26", "date_created": "2025-11-04 10:26", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-LG", "room": "Circulation LG.AEU.075", "building": "Oriel", "source_row": 105}, {"id": 100, "issue_no": "QA.IW.2810", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-31 15:06", "date_created": "2025-10-31 15:06", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-08", "room": "Aquatics Suite 08.BSU.024", "building": "Oriel", "source_row": 106}, {"id": 101, "issue_no": "QA.IW.2732", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-28 14:49", "date_created": "2025-10-28 14:49", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.211", "building": "Oriel", "source_row": 107}, {"id": 102, "issue_no": "QA.IW.2731", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-28 14:49", "date_created": "2025-10-28 14:49", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-UG", "room": "Consult / Exam Room CYP Orthoptics UG.CYP.020", "building": "Oriel", "source_row": 108}, {"id": 103, "issue_no": "QA.IW.2729", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-28 14:40", "date_created": "2025-10-28 14:40", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Backboxes missing", "deadline": "2025-10-31", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-05", "room": "Consult / Exam Room CYP 05.OCP.009", "building": "Oriel", "source_row": 109}, {"id": 104, "issue_no": "QA.IW.2657", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-22 08:01", "date_created": "2025-10-22 08:01", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "", "responsible": "andy Kilby, Bouygues UK - Electrical", "level": "L-UG", "room": "Circulation UG.CYP.082", "building": "Oriel", "source_row": 110}, {"id": 105, "issue_no": "QA.IW.2563", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-17 09:17", "date_created": "2025-10-17 09:17", "if_zone": "ZF", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Wall incomplete data outlet missing", "deadline": "2025-10-21", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-05", "room": "Reception 05.ODR.001", "building": "Oriel", "source_row": 111}, {"id": 106, "issue_no": "QA.IW.2532", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-16 10:04", "date_created": "2025-10-16 10:04", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing", "deadline": "2025-10-17", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-07", "room": "Circulation 07.AMI.013", "building": "Oriel", "source_row": 112}, {"id": 107, "issue_no": "QA.IW.2511", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-10 10:17", "date_created": "2025-10-10 10:17", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Missing backbox", "deadline": "2025-10-10", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-07", "room": "Circulation 07.LEA.026", "building": "Oriel", "source_row": 113}, {"id": 108, "issue_no": "QA.IW.2506", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-10-07 14:25", "date_created": "2025-10-07 14:25", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Back box missing", "message": "Back box missing and conduit", "deadline": "2025-10-10", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-07", "room": "Group Study 07.LEA.007", "building": "Oriel", "source_row": 114}, {"id": 109, "issue_no": "QA.IW.2408", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:48", "date_created": "2025-09-23 20:48", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box missing for wap", "message": "Back box missing for wap", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.203", "building": "Oriel", "source_row": 115}, {"id": 110, "issue_no": "QA.IW.2406", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:47", "date_created": "2025-09-23 20:47", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box missing", "message": "Box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.203", "building": "Oriel", "source_row": 116}, {"id": 111, "issue_no": "QA.IW.2399", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:47", "date_created": "2025-09-23 20:47", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box missing for wap", "message": "Box missing for wap", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Dirty Utility 03.SUR.196", "building": "Oriel", "source_row": 117}, {"id": 112, "issue_no": "QA.IW.2397", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:47", "date_created": "2025-09-23 20:47", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Das box missing", "message": "Das box missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Preparation Room 03.SUR.192", "building": "Oriel", "source_row": 118}, {"id": 113, "issue_no": "QA.IW.2392", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:46", "date_created": "2025-09-23 20:46", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Containment missing for HL point", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.191", "building": "Oriel", "source_row": 119}, {"id": 114, "issue_no": "QA.IW.2391", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:46", "date_created": "2025-09-23 20:46", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Bedhead not completed", "message": "Bedhead not completed", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Anaesthetic Room 03.SUR.191", "building": "Oriel", "source_row": 120}, {"id": 115, "issue_no": "QA.IW.2389", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-23 20:46", "date_created": "2025-09-23 20:46", "if_zone": "ZD", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Box for clock missing", "message": "Box for clock missing", "deadline": "", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Scrub 03.SUR.188", "building": "Oriel", "source_row": 121}, {"id": 116, "issue_no": "QA.IW.2357", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-09-22 10:50", "date_created": "2025-09-22 10:50", "if_zone": "ZB", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Incompleted works", "message": "Desks missing", "deadline": "2025-09-26", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-05", "room": "Wet Lab D 20 people 05.WET.071", "building": "Oriel", "source_row": 122}, {"id": 117, "issue_no": "QA.IW.2201", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-08-29 08:50", "date_created": "2025-08-29 08:50", "if_zone": "ZE", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Bockboxes missing for data outlets", "deadline": "2025-08-30", "responsible": "Juan Manuel Pradas Fernandez, Bouygues UK - Electrical", "level": "L-02", "room": "Distribution Board 02.PLT.015", "building": "Oriel", "source_row": 123}, {"id": 118, "issue_no": "QA.IW.1981", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-07-24 08:11", "date_created": "2025-07-24 08:11", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Two backboxes missing", "deadline": "2025-07-28", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Theatre 03.SUR.157", "building": "Oriel", "source_row": 124}, {"id": 119, "issue_no": "QA.IW.1966", "type": "Incomplete Work (Outstanding)", "date_modified": "2025-07-23 11:45", "date_created": "2025-07-23 11:45", "if_zone": "ZC", "work_package": "1S.SE.SR [ICT Security] [INT]", "subject": "Containment missing", "message": "Dado missing", "deadline": "2025-07-28", "responsible": "kieran Condron, Bouygues UK - Electrical", "level": "L-03", "room": "Staff Base Stage 1 03.SUR.172", "building": "Oriel", "source_row": 125}];
+    let records = loadCollection(TASK_STORAGE_KEY, SOURCE_DATA);
+    let issues = loadCollection(ISSUE_STORAGE_KEY, SOURCE_ISSUES);
+    let filteredRecords = [];
+    let filteredIssues = [];
+    let levelChart;
+    let blockerChart;
+    let taskChart;
+
+    const els = {
+      levelFilter: document.getElementById("levelFilter"),
+      floorFilter: document.getElementById("floorFilter"),
+      taskFilter: document.getElementById("taskFilter"),
+      taskSearch: document.getElementById("taskSearch"),
+      minProgress: document.getElementById("minProgress"),
+      maxProgress: document.getElementById("maxProgress"),
+      blockerOnly: document.getElementById("blockerOnly"),
+      body: document.getElementById("dataBody"),
+      issueBody: document.getElementById("issueBody"),
+      kpiTotal: document.getElementById("kpiTotal"),
+      kpiAvg: document.getElementById("kpiAvg"),
+      kpiBlocked: document.getElementById("kpiBlocked"),
+      kpiRisk: document.getElementById("kpiRisk"),
+      issueKpiTotal: document.getElementById("issueKpiTotal"),
+      issueKpiOverdue: document.getElementById("issueKpiOverdue"),
+      issueKpiDueSoon: document.getElementById("issueKpiDueSoon"),
+      issueKpiTypes: document.getElementById("issueKpiTypes"),
+      saveBtn: document.getElementById("saveBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      csvBtn: document.getElementById("csvBtn"),
+      jsonBtn: document.getElementById("jsonBtn"),
+      issueCsvBtn: document.getElementById("issueCsvBtn"),
+      issueJsonBtn: document.getElementById("issueJsonBtn"),
+      addRowBtn: document.getElementById("addRowBtn"),
+      addIssueBtn: document.getElementById("addIssueBtn"),
+      newLevel: document.getElementById("newLevel"),
+      newFloor: document.getElementById("newFloor"),
+      newTask: document.getElementById("newTask"),
+      newProgress: document.getElementById("newProgress"),
+      newBlocker: document.getElementById("newBlocker"),
+      newIssueNo: document.getElementById("newIssueNo"),
+      newIssueType: document.getElementById("newIssueType"),
+      newIssueLevel: document.getElementById("newIssueLevel"),
+      newIssueSubject: document.getElementById("newIssueSubject"),
+      newIssueMessage: document.getElementById("newIssueMessage"),
+      newIssueDeadline: document.getElementById("newIssueDeadline"),
+      newIssueResponsible: document.getElementById("newIssueResponsible"),
+      levelOptions: document.getElementById("levelOptions"),
+      floorOptions: document.getElementById("floorOptions"),
+      issueTypeFilter: document.getElementById("issueTypeFilter"),
+      issueLevelFilter: document.getElementById("issueLevelFilter"),
+      issueResponsibleFilter: document.getElementById("issueResponsibleFilter"),
+      issueSearch: document.getElementById("issueSearch"),
+      issueDeadlineMode: document.getElementById("issueDeadlineMode"),
+    };
+
+    function loadCollection(storageKey, sourceData) {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return structuredClone(sourceData);
+      try {
+        const parsed = JSON.parse(saved);
+        if (!Array.isArray(parsed)) return structuredClone(sourceData);
+        return parsed;
+      } catch {
+        return structuredClone(sourceData);
+      }
+    }
+
+    function saveRecords() {
+      localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function saveIssues() {
+      localStorage.setItem(ISSUE_STORAGE_KEY, JSON.stringify(issues));
+    }
+
+    function saveAll() {
+      saveRecords();
+      saveIssues();
+    }
+
+    function setSelectOptions() {
+      const levels = [...new Set(records.map(r => r.level))].sort();
+      const floors = [...new Set(records.map(r => r.floor))].sort();
+      const tasks = [...new Set(records.map(r => r.task).filter(Boolean))].sort();
+      const issueTypes = [...new Set(issues.map(i => i.type).filter(Boolean))].sort();
+      const issueLevels = [...new Set(issues.map(i => i.level).filter(Boolean))].sort();
+      const issueResponsibles = [...new Set(issues.map(i => i.responsible).filter(Boolean))].sort();
+
+      populateMultiSelect(els.levelFilter, levels);
+      populateMultiSelect(els.floorFilter, floors);
+      populateMultiSelect(els.taskFilter, tasks);
+      populateMultiSelect(els.issueTypeFilter, issueTypes);
+      populateMultiSelect(els.issueLevelFilter, issueLevels);
+      populateMultiSelect(els.issueResponsibleFilter, issueResponsibles);
+      populateDatalist(els.levelOptions, levels);
+      populateDatalist(els.floorOptions, floors);
+    }
+
+    function populateMultiSelect(el, values) {
+      const current = new Set(getSelectedValues(el));
+      el.innerHTML = "";
+      values.forEach(value => {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = value;
+        if (current.has(value)) opt.selected = true;
+        el.appendChild(opt);
+      });
+    }
+
+    function populateDatalist(el, values) {
+      el.innerHTML = "";
+      values.forEach(value => {
+        const opt = document.createElement("option");
+        opt.value = value;
+        el.appendChild(opt);
+      });
+    }
+
+    function getSelectedValues(selectEl) {
+      return Array.from(selectEl.selectedOptions).map(o => o.value);
+    }
+
+    function applyFilters() {
+      const selectedLevels = new Set(getSelectedValues(els.levelFilter));
+      const selectedFloors = new Set(getSelectedValues(els.floorFilter));
+      const selectedTasks = new Set(getSelectedValues(els.taskFilter));
+      const search = els.taskSearch.value.trim().toLowerCase();
+      const blockerMode = els.blockerOnly.value;
+      const min = clampNumber(parseFloat(els.minProgress.value), 0, 100);
+      const max = clampNumber(parseFloat(els.maxProgress.value), 0, 100);
+
+      filteredRecords = records.filter(r => {
+        const progress = Number(r.progress) || 0;
+        const blocker = (r.blocker || "").trim();
+
+        if (selectedLevels.size && !selectedLevels.has(r.level)) return false;
+        if (selectedFloors.size && !selectedFloors.has(r.floor)) return false;
+        if (selectedTasks.size && !selectedTasks.has(r.task)) return false;
+        if (search && !`${r.task} ${r.blocker}`.toLowerCase().includes(search)) return false;
+        if (progress < min || progress > max) return false;
+        if (blockerMode === "with" && !blocker) return false;
+        if (blockerMode === "without" && blocker) return false;
+        return true;
+      });
+
+      renderKPIs();
+      renderTable();
+      renderCharts();
+    }
+
+    function parseDate(dateStr) {
+      if (!dateStr) return null;
+      const parsed = new Date(dateStr);
+      if (Number.isNaN(parsed.getTime())) return null;
+      parsed.setHours(0, 0, 0, 0);
+      return parsed;
+    }
+
+    function getToday() {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      return now;
+    }
+
+    function isOverdue(deadline) {
+      const d = parseDate(deadline);
+      if (!d) return false;
+      return d < getToday();
+    }
+
+    function isDueIn7Days(deadline) {
+      const d = parseDate(deadline);
+      if (!d) return false;
+      const today = getToday();
+      const weekAhead = new Date(today);
+      weekAhead.setDate(today.getDate() + 7);
+      return d >= today && d <= weekAhead;
+    }
+
+    function applyIssueFilters() {
+      const selectedTypes = new Set(getSelectedValues(els.issueTypeFilter));
+      const selectedLevels = new Set(getSelectedValues(els.issueLevelFilter));
+      const selectedResponsibles = new Set(getSelectedValues(els.issueResponsibleFilter));
+      const search = els.issueSearch.value.trim().toLowerCase();
+      const mode = els.issueDeadlineMode.value;
+
+      filteredIssues = issues.filter(issue => {
+        if (selectedTypes.size && !selectedTypes.has(issue.type)) return false;
+        if (selectedLevels.size && !selectedLevels.has(issue.level)) return false;
+        if (selectedResponsibles.size && !selectedResponsibles.has(issue.responsible)) return false;
+        if (
+          search &&
+          !`${issue.issue_no} ${issue.subject} ${issue.message} ${issue.room}`
+            .toLowerCase()
+            .includes(search)
+        ) return false;
+
+        if (mode === "overdue" && !isOverdue(issue.deadline)) return false;
+        if (mode === "due_7" && !isDueIn7Days(issue.deadline)) return false;
+        if (mode === "no_deadline" && (issue.deadline || "").trim()) return false;
+        return true;
+      });
+
+      renderIssueKPIs();
+      renderIssueTable();
+    }
+
+    function clampNumber(value, min, max) {
+      if (Number.isNaN(value)) return min;
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function progressClass(value) {
+      if (value >= 90) return "good";
+      if (value >= 50) return "warnx";
+      return "risk";
+    }
+
+    function progressLabel(value) {
+      if (value >= 90) return "On Track";
+      if (value >= 50) return "Watch";
+      return "At Risk";
+    }
+
+    function renderKPIs() {
+      const total = filteredRecords.length;
+      const avg = total ? filteredRecords.reduce((sum, r) => sum + (Number(r.progress) || 0), 0) / total : 0;
+      const blockedTaskKeys = new Set(
+        filteredRecords
+          .filter(r => (r.blocker || "").trim())
+          .map(r => `${r.level}|${r.task}|${r.source_row}`)
+      );
+      const atRisk = filteredRecords.filter(r => (Number(r.progress) || 0) < 50).length;
+
+      els.kpiTotal.textContent = total.toLocaleString();
+      els.kpiAvg.textContent = `${avg.toFixed(1)}%`;
+      els.kpiBlocked.textContent = blockedTaskKeys.size.toLocaleString();
+      els.kpiRisk.textContent = atRisk.toLocaleString();
+    }
+
+    function renderIssueKPIs() {
+      const total = filteredIssues.length;
+      const overdue = filteredIssues.filter(i => isOverdue(i.deadline)).length;
+      const dueSoon = filteredIssues.filter(i => isDueIn7Days(i.deadline)).length;
+      const issueTypes = new Set(filteredIssues.map(i => i.type).filter(Boolean)).size;
+
+      els.issueKpiTotal.textContent = total.toLocaleString();
+      els.issueKpiOverdue.textContent = overdue.toLocaleString();
+      els.issueKpiDueSoon.textContent = dueSoon.toLocaleString();
+      els.issueKpiTypes.textContent = issueTypes.toLocaleString();
+    }
+
+    function renderTable() {
+      const rows = filteredRecords
+        .slice()
+        .sort((a, b) => (a.level + a.floor + a.task).localeCompare(b.level + b.floor + b.task));
+      els.body.innerHTML = "";
+
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        tr.dataset.id = row.id;
+
+        tr.innerHTML = `
+          <td>${escapeHtml(row.level)}</td>
+          <td>${escapeHtml(row.floor)}</td>
+          <td contenteditable="true" data-field="task">${escapeHtml(row.task)}</td>
+          <td contenteditable="true" data-field="progress">${Number(row.progress).toFixed(1)}</td>
+          <td><span class="pill ${progressClass(Number(row.progress) || 0)}">${progressLabel(Number(row.progress) || 0)}</span></td>
+          <td contenteditable="true" data-field="blocker">${escapeHtml(row.blocker || "")}</td>
+          <td>${escapeHtml(String(row.source_row ?? ""))}</td>
+          <td><button class="delete-btn" data-action="delete-task">Delete</button></td>
+        `;
+
+        els.body.appendChild(tr);
+      }
+    }
+
+    function issueStatus(deadline) {
+      if (!(deadline || "").trim()) return { cls: "warnx", label: "No Deadline" };
+      if (isOverdue(deadline)) return { cls: "risk", label: "Overdue" };
+      if (isDueIn7Days(deadline)) return { cls: "warnx", label: "Due Soon" };
+      return { cls: "good", label: "Scheduled" };
+    }
+
+    function renderIssueTable() {
+      const rows = filteredIssues.slice().sort((a, b) => {
+        const aDate = parseDate(a.deadline);
+        const bDate = parseDate(b.deadline);
+        if (aDate && bDate) return aDate - bDate;
+        if (aDate && !bDate) return -1;
+        if (!aDate && bDate) return 1;
+        return String(a.issue_no).localeCompare(String(b.issue_no));
+      });
+
+      els.issueBody.innerHTML = "";
+      for (const issue of rows) {
+        const status = issueStatus(issue.deadline);
+        const tr = document.createElement("tr");
+        tr.dataset.issueId = issue.id;
+        tr.innerHTML = `
+          <td>${escapeHtml(issue.issue_no || "")}</td>
+          <td contenteditable="true" data-issue-field="type">${escapeHtml(issue.type || "")}</td>
+          <td contenteditable="true" data-issue-field="level">${escapeHtml(issue.level || "")}</td>
+          <td>${escapeHtml(issue.if_zone || "")}</td>
+          <td contenteditable="true" data-issue-field="subject">${escapeHtml(issue.subject || "")}</td>
+          <td contenteditable="true" data-issue-field="message">${escapeHtml(issue.message || "")}</td>
+          <td contenteditable="true" data-issue-field="deadline">${escapeHtml(issue.deadline || "")}</td>
+          <td><span class="pill ${status.cls}">${status.label}</span></td>
+          <td contenteditable="true" data-issue-field="responsible">${escapeHtml(issue.responsible || "")}</td>
+          <td>${escapeHtml(issue.room || "")}</td>
+          <td>${escapeHtml(issue.date_modified || "")}</td>
+          <td><button class="delete-btn" data-action="delete-issue">Delete</button></td>
+        `;
+        els.issueBody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function groupAverage(rows, keyName) {
+      const map = new Map();
+      for (const row of rows) {
+        const key = row[keyName];
+        const value = Number(row.progress) || 0;
+        if (!map.has(key)) map.set(key, {sum: 0, count: 0});
+        const item = map.get(key);
+        item.sum += value;
+        item.count += 1;
+      }
+      return [...map.entries()]
+        .map(([key, v]) => [key, v.count ? v.sum / v.count : 0])
+        .sort((a, b) => b[1] - a[1]);
+    }
+
+    function blockersByLevel(rows) {
+      const map = new Map();
+      for (const row of rows) {
+        if (!(row.blocker || "").trim()) continue;
+        const key = row.level;
+        if (!map.has(key)) map.set(key, new Set());
+        map.get(key).add(`${row.task}|${row.source_row}`);
+      }
+      return [...map.entries()].map(([key, set]) => [key, set.size]).sort((a, b) => b[1] - a[1]);
+    }
+
+    function renderCharts() {
+      if (typeof Chart === "undefined") return;
+
+      const byLevel = groupAverage(filteredRecords, "level");
+      const byTask = groupAverage(filteredRecords, "task").slice(0, 12).reverse();
+      const blockerData = blockersByLevel(filteredRecords);
+
+      const levelCfg = {
+        type: "bar",
+        data: {
+          labels: byLevel.map(x => x[0]),
+          datasets: [{
+            label: "Avg %",
+            data: byLevel.map(x => Number(x[1].toFixed(1))),
+            backgroundColor: "rgba(15, 118, 110, 0.78)",
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      };
+
+      const blockerCfg = {
+        type: "bar",
+        data: {
+          labels: blockerData.map(x => x[0]),
+          datasets: [{
+            label: "Blocked tasks",
+            data: blockerData.map(x => x[1]),
+            backgroundColor: "rgba(249, 115, 22, 0.78)",
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      };
+
+      const taskCfg = {
+        type: "bar",
+        data: {
+          labels: byTask.map(x => x[0]),
+          datasets: [{
+            label: "Avg %",
+            data: byTask.map(x => Number(x[1].toFixed(1))),
+            backgroundColor: "rgba(40, 99, 193, 0.75)",
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          indexAxis: "y",
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, max: 100 } }
+        }
+      };
+
+      if (levelChart) levelChart.destroy();
+      if (blockerChart) blockerChart.destroy();
+      if (taskChart) taskChart.destroy();
+
+      levelChart = new Chart(document.getElementById("levelChart"), levelCfg);
+      blockerChart = new Chart(document.getElementById("blockerChart"), blockerCfg);
+      taskChart = new Chart(document.getElementById("taskChart"), taskCfg);
+    }
+
+    function updateRecord(id, field, value) {
+      const item = records.find(r => String(r.id) === String(id));
+      if (!item) return;
+      if (field === "progress") {
+        const num = clampNumber(parseFloat(value), 0, 100);
+        item.progress = Number.isFinite(num) ? num : 0;
+      } else if (field === "task") {
+        item.task = value.trim() || "Untitled Task";
+      } else if (field === "blocker") {
+        item.blocker = value.trim();
+      }
+      saveRecords();
+      applyFilters();
+    }
+
+    function normalizeLevel(levelText) {
+      const text = String(levelText || "").trim().toUpperCase();
+      if (!text) return "";
+      if (text === "LG" || text === "L-G") return "L-LG";
+      if (text === "UG" || text === "U-G") return "L-UG";
+      if (/^\d{1,2}$/.test(text)) return `L-${text.padStart(2, "0")}`;
+      return text;
+    }
+
+    function normalizeDeadline(value) {
+      const d = parseDate(value);
+      if (!d) return "";
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function updateIssue(issueId, field, value) {
+      const item = issues.find(i => String(i.id) === String(issueId));
+      if (!item) return;
+      if (field === "deadline") {
+        item.deadline = normalizeDeadline(value);
+      } else if (field === "level") {
+        item.level = normalizeLevel(value);
+      } else {
+        item[field] = String(value || "").trim();
+      }
+      saveIssues();
+      setSelectOptions();
+      applyIssueFilters();
+    }
+
+    function deleteRecord(id) {
+      records = records.filter(r => String(r.id) !== String(id));
+      saveRecords();
+      setSelectOptions();
+      applyFilters();
+    }
+
+    function deleteIssue(issueId) {
+      issues = issues.filter(i => String(i.id) !== String(issueId));
+      saveIssues();
+      setSelectOptions();
+      applyIssueFilters();
+    }
+
+    function addRow() {
+      const level = els.newLevel.value.trim().toUpperCase();
+      const floor = els.newFloor.value.trim();
+      const task = els.newTask.value.trim();
+      const progress = clampNumber(parseFloat(els.newProgress.value), 0, 100);
+      const blocker = els.newBlocker.value.trim();
+
+      if (!level || !floor || !task) {
+        alert("Level, floor/zone, and task are required.");
+        return;
+      }
+
+      const maxId = records.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
+      records.push({
+        id: maxId + 1,
+        level,
+        floor,
+        task,
+        progress: Number.isFinite(progress) ? progress : 0,
+        blocker,
+        source_row: "NEW",
+      });
+      saveRecords();
+      setSelectOptions();
+      applyFilters();
+      els.newTask.value = "";
+      els.newBlocker.value = "";
+    }
+
+    function addIssue() {
+      const issueNo = els.newIssueNo.value.trim();
+      const type = els.newIssueType.value.trim();
+      const level = normalizeLevel(els.newIssueLevel.value);
+      const subject = els.newIssueSubject.value.trim();
+      const message = els.newIssueMessage.value.trim();
+      const deadline = normalizeDeadline(els.newIssueDeadline.value.trim());
+      const responsible = els.newIssueResponsible.value.trim();
+
+      if (!issueNo || !type || !subject) {
+        alert("Issue No., Type and Subject are required.");
+        return;
+      }
+
+      const maxId = issues.reduce((m, i) => Math.max(m, Number(i.id) || 0), 0);
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mi = String(now.getMinutes()).padStart(2, "0");
+
+      issues.push({
+        id: maxId + 1,
+        issue_no: issueNo,
+        type,
+        date_modified: `${yyyy}-${mm}-${dd} ${hh}:${mi}`,
+        date_created: `${yyyy}-${mm}-${dd} ${hh}:${mi}`,
+        if_zone: "",
+        work_package: "",
+        subject,
+        message,
+        deadline,
+        responsible,
+        level,
+        room: "",
+        building: "",
+        source_row: "NEW",
+      });
+
+      saveIssues();
+      setSelectOptions();
+      applyIssueFilters();
+      els.newIssueNo.value = "";
+      els.newIssueType.value = "";
+      els.newIssueLevel.value = "";
+      els.newIssueSubject.value = "";
+      els.newIssueMessage.value = "";
+      els.newIssueDeadline.value = "";
+      els.newIssueResponsible.value = "";
+    }
+
+    function download(filename, text, mime) {
+      const blob = new Blob([text], { type: mime });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    function exportCsv() {
+      const header = ["id", "level", "floor", "task", "progress", "blocker", "source_row"];
+      const lines = [header.join(",")];
+      for (const row of records) {
+        const values = header.map(k => {
+          const raw = String(row[k] ?? "");
+          return `"${raw.replaceAll('"', '""')}"`;
+        });
+        lines.push(values.join(","));
+      }
+      download("oriel_weekly_dashboard.csv", lines.join("\n"), "text/csv;charset=utf-8");
+    }
+
+    function exportJson() {
+      download("oriel_weekly_dashboard.json", JSON.stringify(records, null, 2), "application/json;charset=utf-8");
+    }
+
+    function exportIssueCsv() {
+      const header = [
+        "id", "issue_no", "type", "date_modified", "date_created", "if_zone",
+        "work_package", "subject", "message", "deadline", "responsible",
+        "level", "room", "building", "source_row"
+      ];
+      const lines = [header.join(",")];
+      for (const issue of issues) {
+        const values = header.map(k => {
+          const raw = String(issue[k] ?? "");
+          return `"${raw.replaceAll('"', '""')}"`;
+        });
+        lines.push(values.join(","));
+      }
+      download("oriel_dalux_issues.csv", lines.join("\n"), "text/csv;charset=utf-8");
+    }
+
+    function exportIssueJson() {
+      download("oriel_dalux_issues.json", JSON.stringify(issues, null, 2), "application/json;charset=utf-8");
+    }
+
+    function resetData() {
+      if (!confirm("Reset all edits and restore source workbook data and Dalux issues?")) return;
+      records = structuredClone(SOURCE_DATA);
+      issues = structuredClone(SOURCE_ISSUES);
+      localStorage.removeItem(TASK_STORAGE_KEY);
+      localStorage.removeItem(ISSUE_STORAGE_KEY);
+      setSelectOptions();
+      applyFilters();
+      applyIssueFilters();
+    }
+
+    function bindEvents() {
+      [els.levelFilter, els.floorFilter, els.taskFilter, els.taskSearch, els.minProgress, els.maxProgress, els.blockerOnly]
+        .forEach(el => el.addEventListener("input", applyFilters));
+      [els.issueTypeFilter, els.issueLevelFilter, els.issueResponsibleFilter, els.issueSearch, els.issueDeadlineMode]
+        .forEach(el => el.addEventListener("input", applyIssueFilters));
+
+      els.saveBtn.addEventListener("click", saveAll);
+      els.resetBtn.addEventListener("click", resetData);
+      els.csvBtn.addEventListener("click", exportCsv);
+      els.jsonBtn.addEventListener("click", exportJson);
+      els.issueCsvBtn.addEventListener("click", exportIssueCsv);
+      els.issueJsonBtn.addEventListener("click", exportIssueJson);
+      els.addRowBtn.addEventListener("click", addRow);
+      els.addIssueBtn.addEventListener("click", addIssue);
+
+      els.body.addEventListener("blur", (e) => {
+        const cell = e.target;
+        if (!cell.matches("[data-field]")) return;
+        const tr = cell.closest("tr");
+        if (!tr) return;
+        const id = tr.dataset.id;
+        const field = cell.dataset.field;
+        updateRecord(id, field, cell.textContent || "");
+      }, true);
+
+      els.body.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action='delete-task']");
+        if (!btn) return;
+        const tr = btn.closest("tr");
+        if (!tr) return;
+        deleteRecord(tr.dataset.id);
+      });
+
+      els.issueBody.addEventListener("blur", (e) => {
+        const cell = e.target;
+        if (!cell.matches("[data-issue-field]")) return;
+        const tr = cell.closest("tr");
+        if (!tr) return;
+        const issueId = tr.dataset.issueId;
+        const field = cell.dataset.issueField;
+        updateIssue(issueId, field, cell.textContent || "");
+      }, true);
+
+      els.issueBody.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action='delete-issue']");
+        if (!btn) return;
+        const tr = btn.closest("tr");
+        if (!tr) return;
+        deleteIssue(tr.dataset.issueId);
+      });
+    }
+
+    bindEvents();
+    setSelectOptions();
+    applyFilters();
+    applyIssueFilters();
+  </script>
+</body>
+</html>
